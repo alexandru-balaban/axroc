@@ -709,7 +709,11 @@ function ExtraDayCard({ b, selected, onToggle, onNo }: { b: PreparedBooking; sel
         <div className="min-w-0 flex-1">
           <p className="text-[14px] font-bold leading-tight">No rush on the way back?</p>
           <p className="mt-1 text-[12.5px] leading-snug text-ink/65">
-            Keep the car until {fmtDate(e.newReturnDate)} and drive to the airport relaxed. {e.extraTotal <= 0 ? "The extra day costs nothing." : `That's €${e.extraTotal.toFixed(0)} for the whole extra day, everything included.`}
+            Keep the car until {fmtDate(e.newReturnDate)} and drive to the airport relaxed. {Math.round(e.extraTotal) < 0
+              ? `The longer-rental rate kicks in, so ${e.days} days costs €${Math.abs(e.extraTotal).toFixed(0)} less than ${e.days - 1}, everything included.`
+              : Math.round(e.extraTotal) === 0
+                ? "The extra day costs nothing."
+                : `That's ${e.estimated ? "about " : ""}€${e.extraTotal.toFixed(0)} for the whole extra day, everything included.`}
           </p>
         </div>
       </div>
@@ -717,7 +721,7 @@ function ExtraDayCard({ b, selected, onToggle, onNo }: { b: PreparedBooking; sel
       <div className="mt-3 flex items-center gap-3 rounded-xl bg-paper p-2.5 pl-3">
         <div className="min-w-0 flex-1">
           <p className="text-[13.5px] font-semibold leading-tight">{e.days} days instead of {e.days - 1}</p>
-          <p className="text-[11.5px] text-ink/50">Return {fmtDate(e.newReturnDate)} · {e.extraTotal <= 0 ? "free" : `€${e.extraTotal.toFixed(0)} more for the trip`}</p>
+          <p className="text-[11.5px] text-ink/50">Return {fmtDate(e.newReturnDate)} · {Math.round(e.extraTotal) < 0 ? `€${Math.abs(e.extraTotal).toFixed(0)} less for the trip` : Math.round(e.extraTotal) === 0 ? "free" : `${e.estimated ? "about " : ""}€${e.extraTotal.toFixed(0)} more for the trip`}</p>
         </div>
         <div className="flex shrink-0 items-center gap-1.5" aria-hidden>
           <span className="flex h-11 w-10 flex-col overflow-hidden rounded-lg bg-white text-center opacity-50 shadow-[0_1px_2px_rgba(0,0,0,.08)]">

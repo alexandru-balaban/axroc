@@ -201,9 +201,11 @@ async function priceExtraDay(search: Record<string, unknown>, offer: Offer, trip
     list = [...list, ...((p2?.offers ?? []) as any[]).map(normalizeOffer)];
   }
   const same = list.find((o) => o.offer_id === offer.offer_id) ?? list.find((o) => o.title === offer.title && o.transmission_type === offer.transmission_type);
-  if (!same) return undefined;
+  // Always offer the extra day. If SIXT's +1-day search didn't return this car, estimate from today's daily rate;
+  // accepting re-books with SIXT, so the Book button always shows the real price.
+  if (!same) return { days: days + 1, newReturnDate, extraTotal: Math.round(offer.price_per_day.display_amount.value * 100) / 100, estimated: true };
+  // Can be negative: longer rentals often get a cheaper rate, which makes "one more day" an even better offer.
   const extraTotal = Math.round((total(same) - total(offer)) * 100) / 100;
-  if (extraTotal < 0 || extraTotal > total(offer)) return undefined;
   return { days: days + 1, newReturnDate, extraTotal };
 }
 

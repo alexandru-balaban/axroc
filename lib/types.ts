@@ -105,7 +105,7 @@ export type Body = "compact" | "sedan" | "wagon" | "suv" | "van";
 export type ProtectionOption = { id: string; name: string; price_label: string; deductible_text?: string; features?: string[]; stars?: number };
 
 export type Upsell = { offer: Offer; extraTotal: number; pct: number; reason: string; basedOn: number };
-export type ExtraDay = { days: number; newReturnDate: string; extraTotal: number };
+export type ExtraDay = { days: number; newReturnDate: string; extraTotal: number; estimated?: boolean };
 export type PrepareOptions = { offerId?: string; packageId?: string; addOns?: AddOnChoice[] };
 
 export type PriceGroup = { type: string; title: string; lines: { description: string; amount: number; currency: string }[] };

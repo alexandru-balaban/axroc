@@ -132,7 +132,7 @@ body.no-anim .live-h i { animation: none; }
 /* 7 · why: two picture cards, few words */
 .pitch-deck .why-col { left: 128px; top: 96px; width: 1100px; }
 .pitch-deck .why-col .title { font-size: 80px; }
-.pitch-deck .why-grid { position: absolute; left: 96px; right: 96px; top: 430px; display: grid; grid-template-columns: 0.85fr 1.15fr; gap: 32px; }
+.pitch-deck .why-grid { position: absolute; left: 96px; right: 96px; top: 430px; display: grid; grid-template-columns: 1fr 1fr; gap: 32px; align-items: stretch; }
 .pitch-deck .wcard { padding: 32px 40px 34px; border-radius: 24px; display: flex; flex-direction: column; gap: 18px; }
 .pitch-deck .wcard h3 { margin: 0; font: 700 26px/1 var(--font-display); letter-spacing: 3px; text-transform: uppercase; color: #fff; }
 .pitch-deck .wcard-sixt { border-color: rgba(255,95,0,.45); }
@@ -141,15 +141,16 @@ body.no-anim .live-h i { animation: none; }
 .pitch-deck .w-list li { display: flex; align-items: center; gap: 16px; font: 500 30px/1.2 var(--font-display); color: #E6E6E6; }
 .pitch-deck .w-list li span { width: 46px; height: 46px; flex: none; border-radius: 50%; background: rgba(255,95,0,.14); color: #FF5F00; display: grid; place-items: center; }
 .pitch-deck .w-list li span svg { width: 24px; height: 24px; }
-.pitch-deck .w-tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+.pitch-deck .w-tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
 .pitch-deck .w-tile { background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.08); border-radius: 18px; padding: 16px 22px 20px; display: flex; flex-direction: column; }
-.pitch-deck .w-tile img { width: 100%; height: 150px; object-fit: contain; margin-bottom: 6px; }
-.pitch-deck .w-cal { height: 150px; margin-bottom: 6px; display: grid; place-content: center; justify-items: center; }
-.pitch-deck .w-cal { width: 150px; justify-self: center; align-self: center; border-radius: 22px; background: #fff; color: #000; overflow: hidden; gap: 0; grid-template-rows: 40px 1fr auto; padding-bottom: 12px; }
-.pitch-deck .w-tile .w-cal { margin-left: auto; margin-right: auto; }
-.pitch-deck .w-cal span { display: block; width: 150px; text-align: center; background: #FF5F00; color: #fff; font: 700 20px/40px var(--font-display); letter-spacing: 3px; }
-.pitch-deck .w-cal b { font: 700 64px/1 var(--font-display); margin-top: 10px; }
-.pitch-deck .w-cal em { font: 600 20px/1 var(--font-display); font-style: normal; color: #666; }
+.pitch-deck .w-car { width: 100%; height: 150px; margin-bottom: 8px; }
+.pitch-deck .w-cal { height: 150px; margin-bottom: 8px; display: flex; align-items: center; justify-content: center; gap: 22px; }
+.pitch-deck .cal { width: 116px; border-radius: 20px; background: #fff; overflow: hidden; box-shadow: 0 12px 30px rgba(0,0,0,.45); }
+.pitch-deck .c-h { display: block; background: #FF5F00; color: #fff; text-align: center; font: 700 19px/36px var(--font-sans); letter-spacing: 3px; text-transform: uppercase; }
+.pitch-deck .c-d { display: flex; align-items: baseline; justify-content: center; gap: 10px; padding: 10px 0 14px; font-family: var(--font-sans); }
+.pitch-deck .c-d s { font-size: 30px; color: #B0B0B0; font-weight: 600; text-decoration-thickness: 3px; text-decoration-color: #FF5F00; }
+.pitch-deck .c-d b { font-size: 58px; line-height: 1; color: #000; font-weight: 800; letter-spacing: -1px; }
+.pitch-deck .c-plus { font: 700 34px/1 var(--font-display); color: #FF5F00; white-space: nowrap; }
 .sixt-deck .slide .wt-t { font: 600 30px/1.15 var(--font-display); color: #fff; }
 .sixt-deck .slide .wt-d { margin-top: 4px; font-size: 24px; color: #9A9A9A; }
 .pitch-deck .wt-d b { color: #FF5F00; }

@@ -48,21 +48,27 @@ export function Screen({ children, footer, className = "", onReachEnd }: { child
   }, [onReachEnd]);
   return (
     <div className={`flex h-full flex-col ${className}`}>
-      <div ref={ref} className="min-h-0 flex-1 overflow-y-auto pb-4"><div>{children}</div></div>
+      <div ref={ref} className="no-scrollbar min-h-0 flex-1 overflow-y-auto pb-4"><div>{children}</div></div>
       {footer && <div className="shrink-0 px-5 pb-7 pt-2">{footer}</div>}
     </div>
   );
 }
 
-export function Header({ title, sub, kicker }: { title: string; sub?: string; kicker?: string }) {
+export function Header({ title, sub, step }: { title: string; sub?: string; step?: number }) {
   return (
-    <div className="px-5 pb-4 pt-2">
-      <div className="mb-3 flex items-center justify-between">
-        <span className="rounded-[4px] bg-sixt px-1.5 py-0.5 text-[11px] font-black tracking-tight text-white">SIXT</span>
-        {kicker && <span className="text-[11px] font-semibold uppercase tracking-wider text-ink/40">{kicker}</span>}
+    <div className="px-5 pb-5 pt-1">
+      <div className="mb-4 flex h-7 items-center justify-between">
+        <span className="rounded-[4px] bg-sixt px-1.5 py-0.5 text-[12px] font-black tracking-tight text-white">SIXT</span>
+        {step && (
+          <span className="flex items-center gap-2" aria-label={`Step ${step} of 3`}>
+            <span className="flex gap-1" aria-hidden>
+              {[1, 2, 3].map((n) => <span key={n} className={`h-1.5 rounded-full transition-all ${n <= step ? "w-5 bg-ink" : "w-1.5 bg-ink/15"}`} />)}
+            </span>
+          </span>
+        )}
       </div>
-      <h1 className="text-[26px] font-black uppercase leading-[1.02] tracking-tight">{title}</h1>
-      {sub && <p className="mt-1.5 text-[13px] text-ink/55">{sub}</p>}
+      <h1 className="text-balance text-[28px] font-black uppercase leading-[1.02] tracking-tight">{title}</h1>
+      {sub && <p className="mt-2 text-pretty text-[14px] leading-snug text-ink-2">{sub}</p>}
     </div>
   );
 }
@@ -75,7 +81,7 @@ export function Btn({ children, onClick, variant = "primary", disabled }: { chil
     light: "bg-white text-ink hover:bg-white/90",
   }[variant];
   return (
-    <button onClick={onClick} disabled={disabled} className={`flex w-full items-center justify-center gap-2 rounded-2xl px-4 py-4 text-[15px] font-semibold transition active:scale-[.98] disabled:opacity-40 disabled:shadow-none ${cls}`}>
+    <button onClick={onClick} disabled={disabled} className={`flex min-h-[54px] w-full items-center justify-center gap-2 rounded-2xl px-4 text-[16px] font-semibold transition duration-150 active:scale-[.98] disabled:cursor-not-allowed disabled:opacity-40 disabled:shadow-none ${cls}`}>
       {children}
     </button>
   );
@@ -84,20 +90,20 @@ export function Btn({ children, onClick, variant = "primary", disabled }: { chil
 export function SourceChip({ source }: { source: Source }) {
   if (source.kind === "assumed")
     return (
-      <span className="inline-flex items-center gap-1 rounded-full border border-dashed border-ink/25 px-2 py-0.5 text-[10.5px] font-medium text-ink/55">
+      <span className="inline-flex items-center gap-1 rounded-full border border-dashed border-ink/30 px-2 py-0.5 text-[12px] font-medium text-ink-2">
         <Sparkles size={10} /> {source.label}
       </span>
     );
   const Icon = source.kind === "said" ? Mic : source.kind === "file" ? Paperclip : Mail;
   return (
-    <span className="inline-flex items-center gap-1 rounded-full bg-sixt/10 px-2 py-0.5 text-[10.5px] font-medium text-sixt-dark">
+    <span className="inline-flex items-center gap-1 rounded-full bg-ink/[.05] px-2 py-0.5 text-[12px] font-medium text-ink-2">
       <Icon size={10} /> {source.label}
     </span>
   );
 }
 
 export function Card({ children, className = "" }: { children: ReactNode; className?: string }) {
-  return <div className={`rounded-2xl bg-white p-4 shadow-[0_1px_3px_rgba(0,0,0,.06)] ${className}`}>{children}</div>;
+  return <div className={`rounded-[20px] bg-surface p-4 shadow-[0_1px_2px_rgba(25,25,25,.05),0_4px_14px_-6px_rgba(25,25,25,.08)] ${className}`}>{children}</div>;
 }
 
 export const fmtDate = (d: string) =>

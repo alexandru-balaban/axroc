@@ -17,6 +17,7 @@ export default function Demo() {
   const [car, setCar] = useState<LotCar | null>(null);
   const [recorded, setRecorded] = useState(false);
   const [inWallet, setInWallet] = useState(false);
+  const [walkRecording, setWalkRecording] = useState(true);
 
   const skip =
     step === "confirmed" ? { label: "jump to 24h before pickup", to: "checkin" as Step }
@@ -25,7 +26,7 @@ export default function Demo() {
     : null;
 
   return (
-    <Phone dark={step === "welcome" || step === "key" || step === "walk"} onSkip={skip ? () => setStep(skip.to) : undefined} skipLabel={skip?.label}>
+    <Phone dark={step === "welcome" || step === "key" || (step === "walk" && walkRecording)} onSkip={skip ? () => setStep(skip.to) : undefined} skipLabel={skip?.label}>
       {step === "welcome" && <Welcome onVoice={() => setStep("voice")} onGmail={() => { setTranscript(""); setStep("google"); }} />}
       {step === "voice" && <Voice onDone={(t, said, files) => { setTrip(t); setTranscript(said); setAttached(files); setStep("trip"); }} />}
       {step === "trip" && trip && <TripConfirm trip={trip} transcript={transcript} files={attached} onDone={(t) => { setTrip(t); setStep("book"); }} />}
@@ -40,7 +41,7 @@ export default function Demo() {
       {step === "pinned" && pinned && <Pinned car={pinned} onNext={() => setStep("arrived")} />}
       {step === "arrived" && trip && booking && <Lot trip={trip} b={booking} mode="arrived" pinned={pinned} onTake={(c) => { setCar(c); setStep("key"); }} />}
       {step === "key" && car && <Key key={String(recorded)} car={car} reservationId={reservationId} recorded={recorded} onWalkAround={() => setStep("walk")} validFrom={booking?.summary.pickup_at} validUntil={booking?.summary.return_at} inWallet={inWallet} onAddToWallet={() => setInWallet(true)} />}
-      {step === "walk" && car && <WalkAround car={car} reservationId={reservationId} onDone={() => { setRecorded(true); setStep("key"); }} />}
+      {step === "walk" && car && <WalkAround car={car} reservationId={reservationId} onPhase={setWalkRecording} onDone={() => { setRecorded(true); setStep("key"); }} />}
     </Phone>
   );
 }

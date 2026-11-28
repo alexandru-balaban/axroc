@@ -24,7 +24,7 @@ export function Welcome({ onVoice, onGmail }: { onVoice: () => void; onGmail: ()
           <button onClick={onVoice} className="pulse-ring flex w-full items-center justify-center gap-3 rounded-2xl bg-sixt px-4 py-4 text-[16px] font-semibold text-white transition active:scale-[.98]">
             <Mic size={20} /> Tell me about your trip
           </button>
-          <button onClick={onGmail} className="flex w-full items-center justify-center gap-2 py-1 text-[12.5px] text-white/55 hover:text-white">
+          <button onClick={onGmail} className="flex w-full items-center justify-center gap-2 py-1 text-[13px] text-white/55 hover:text-white">
             <GoogleG size={14} /> or import it from Gmail
           </button>
         </div>
@@ -49,7 +49,7 @@ export function Welcome({ onVoice, onGmail }: { onVoice: () => void; onGmail: ()
         <h1 className="mt-8 text-[40px] font-black uppercase leading-[0.95] tracking-tight">
           Just tell us where you&apos;re going.
         </h1>
-        <p className="mt-4 text-[15px] leading-relaxed text-white/60">
+        <p className="mt-4 text-[16px] leading-relaxed text-white/60">
           No forms and no counter. Describe your trip in one sentence, we set up the rental, and on the lot you pick the exact car you want.
         </p>
       </div>
@@ -60,7 +60,7 @@ export function Welcome({ onVoice, onGmail }: { onVoice: () => void; onGmail: ()
 // ---------------------------------------------------------------- Google: choose an account
 function GoogleTopBar() {
   return (
-    <div className="flex items-center gap-2 border-b border-[#dadce0] px-5 pb-3 text-[13px] text-[#444746]">
+    <div className="flex items-center gap-2 border-b border-[#dadce0] px-5 pb-3 text-[14px] text-[#444746]">
       <GoogleG size={16} /> Sign in with Google
       <span className="ml-auto rounded bg-[#f1f3f4] px-1.5 py-0.5 text-[10px] text-[#5f6368]">Demo</span>
     </div>
@@ -82,25 +82,25 @@ export function GoogleChooser({ onPick, onBack }: { onPick: () => void; onBack: 
       <div className="flex-1 px-6 pt-8">
         <div className="flex justify-center"><span className="rounded-[4px] bg-sixt px-2 py-1 text-sm font-black text-white" style={{ fontFamily: "var(--font-sans)" }}>SIXT</span></div>
         <h2 className="mt-5 text-center text-[24px] font-normal">Choose an account</h2>
-        <p className="mt-2 text-center text-[15px]">to continue to <span className="font-medium text-[#0b57d0]">SIXT</span></p>
+        <p className="mt-2 text-center text-[16px]">to continue to <span className="font-medium text-[#0b57d0]">SIXT</span></p>
         <div className="mt-8 divide-y divide-[#dadce0] border-y border-[#dadce0]">
           <button onClick={onPick} className="flex w-full items-center gap-3 px-1 py-3.5 text-left transition hover:bg-[#f8f9fa]">
             <Avatar />
             <div className="min-w-0">
-              <p className="text-[14px] font-medium">{USER.name}</p>
-              <p className="truncate text-[12px] text-[#444746]">{USER.email}</p>
+              <p className="text-[15px] font-medium">{USER.name}</p>
+              <p className="truncate text-[13px] text-[#444746]">{USER.email}</p>
             </div>
           </button>
           <div className="flex w-full items-center gap-3 px-1 py-3.5 text-left text-[#444746] opacity-60">
             <span className="flex h-9 w-9 items-center justify-center"><UserRound size={20} /></span>
-            <p className="text-[14px] font-medium">Use another account</p>
+            <p className="text-[15px] font-medium">Use another account</p>
           </div>
         </div>
-        <p className="mt-6 text-[12px] leading-relaxed text-[#444746]">
+        <p className="mt-6 text-[13px] leading-relaxed text-[#444746]">
           To continue, Google will share your name, email address and profile picture with SIXT. Before using this app, you can review SIXT&apos;s privacy policy and terms of service.
         </p>
       </div>
-      <div className="flex justify-between px-6 pb-8 text-[12px] text-[#444746]">
+      <div className="flex justify-between px-6 pb-8 text-[13px] text-[#444746]">
         <button onClick={onBack} className="hover:underline">Cancel</button>
         <span className="flex gap-4"><span>Help</span><span>Privacy</span><span>Terms</span></span>
       </div>
@@ -117,10 +117,10 @@ export function GoogleConsent({ onAllow, onBack }: { onAllow: () => void; onBack
       <div className="min-h-0 flex-1 overflow-y-auto px-6 pt-6">
         <span className="rounded-[4px] bg-sixt px-2 py-1 text-xs font-black text-white" style={{ fontFamily: "var(--font-sans)" }}>SIXT</span>
         <h2 className="mt-4 text-[22px] font-normal leading-snug">SIXT wants access to your Google Account</h2>
-        <span className="mt-3 inline-flex items-center gap-2 rounded-full border border-[#dadce0] py-1 pl-1 pr-3 text-[13px] text-[#444746]">
+        <span className="mt-3 inline-flex items-center gap-2 rounded-full border border-[#dadce0] py-1 pl-1 pr-3 text-[14px] text-[#444746]">
           <Avatar size={20} /> {USER.email} <ChevronDown size={14} />
         </span>
-        <p className="mt-6 text-[14px]">This will allow SIXT to:</p>
+        <p className="mt-6 text-[15px]">This will allow SIXT to:</p>
         <div className="mt-3 flex items-start gap-3 border-b border-[#dadce0] pb-4">
           <svg width="22" height="22" viewBox="0 0 48 48" className="mt-0.5 shrink-0" aria-hidden>
             <path fill="#4caf50" d="M45 16.2l-5 2.75-5 4.75V40h7a3 3 0 003-3V16.2z" /><path fill="#1e88e5" d="M3 16.2l3.6 1.7L13 23.7V40H6a3 3 0 01-3-3V16.2z" />
@@ -128,12 +128,12 @@ export function GoogleConsent({ onAllow, onBack }: { onAllow: () => void; onBack
             <path fill="#fbc02d" d="M45 12.3v3.9l-10 7.5V11.2l3.1-2.3A4.1 4.1 0 0145 12.3z" />
           </svg>
           <div className="flex-1">
-            <p className="text-[14px]">Read your <b className="font-medium">travel confirmation emails</b> (flights, hotels, tickets)</p>
-            <p className="mt-1 text-[12px] text-[#444746]">Used once to plan your rental. Not stored, never shared.</p>
+            <p className="text-[15px]">Read your <b className="font-medium">travel confirmation emails</b> (flights, hotels, tickets)</p>
+            <p className="mt-1 text-[13px] text-[#444746]">Used once to plan your rental. Not stored, never shared.</p>
           </div>
           <input type="checkbox" checked={gmail} onChange={(e) => setGmail(e.target.checked)} className="mt-1 h-[18px] w-[18px] accent-[#0b57d0]" aria-label="Allow reading travel emails" />
         </div>
-        <div className="mt-5 flex gap-2 text-[12px] leading-relaxed text-[#444746]">
+        <div className="mt-5 flex gap-2 text-[13px] leading-relaxed text-[#444746]">
           <Info size={16} className="mt-0.5 shrink-0" />
           <p>
             <b className="font-medium text-[#1f1f1f]">Make sure you trust SIXT.</b> You can see and remove access in your Google Account at any time.
@@ -141,8 +141,8 @@ export function GoogleConsent({ onAllow, onBack }: { onAllow: () => void; onBack
         </div>
       </div>
       <div className="flex justify-end gap-2 px-6 pb-8 pt-3">
-        <button onClick={onBack} className="rounded-full px-5 py-2.5 text-[14px] font-medium text-[#0b57d0] hover:bg-[#f1f5fe]">Cancel</button>
-        <button onClick={onAllow} disabled={!gmail} className="rounded-full bg-[#0b57d0] px-6 py-2.5 text-[14px] font-medium text-white hover:bg-[#0a4ab5] disabled:opacity-40">Continue</button>
+        <button onClick={onBack} className="rounded-full px-5 py-2.5 text-[15px] font-medium text-[#0b57d0] hover:bg-[#f1f5fe]">Cancel</button>
+        <button onClick={onAllow} disabled={!gmail} className="rounded-full bg-[#0b57d0] px-6 py-2.5 text-[15px] font-medium text-white hover:bg-[#0a4ab5] disabled:opacity-40">Continue</button>
       </div>
     </div>
   );
@@ -179,7 +179,7 @@ export function Scan({ onDone }: { onDone: (trip: Trip) => void }) {
   const done = trip && rows >= lines.length && lines.length > 0;
   return (
     <Screen footer={<Btn onClick={() => onDone(trip!)} disabled={!done}>{done ? "Looks right" : <><Loader2 size={16} className="animate-spin" /> Reading…</>}</Btn>}>
-      <Header title="Reading your trip" sub="Only travel confirmations are read. Everything else stays private." kicker="Step 1 of 3" />
+      <Header title="Reading your trip" sub="Only travel confirmations are read. Everything else stays private." step={1} />
       <div className="space-y-1.5 px-5">
         {emails.slice(0, shown).map((e) => {
           const I = iconFor[e.icon] ?? Mail;
@@ -194,28 +194,28 @@ export function Scan({ onDone }: { onDone: (trip: Trip) => void }) {
             );
           }
           return (
-            <div key={e.id} className="fade-up flex items-center gap-3 rounded-xl bg-white px-3 py-2 text-[13px] shadow-[0_1px_3px_rgba(0,0,0,.06)]" title={e.vacation.reasons.join("\n")}>
-              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-sixt/10 text-sixt"><I size={14} /></span>
+            <div key={e.id} className="fade-up flex items-center gap-3 rounded-xl bg-white px-3 py-2 text-[14px] shadow-[0_1px_3px_rgba(0,0,0,.06)]" title={e.vacation.reasons.join("\n")}>
+              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-ink/[.06] text-ink"><I size={14} /></span>
               <div className="min-w-0">
                 <p className="truncate font-medium">{e.subject}</p>
-                <p className="truncate text-[11px] text-ink/45">{e.from.split("<")[0]}</p>
+                <p className="truncate text-[12px] text-ink-3">{e.from.split("<")[0]}</p>
               </div>
               <Check size={15} className="ml-auto shrink-0 text-emerald-600" />
             </div>
           );
         })}
-        {shown < emails.length && <p className="flex items-center gap-2 py-2 text-[13px] text-ink/50"><Loader2 size={14} className="animate-spin" /> Scanning {shown + 1} of {emails.length}…</p>}
+        {shown < emails.length && <p className="flex items-center gap-2 py-2 text-[14px] text-ink-3"><Loader2 size={14} className="animate-spin" /> Scanning {shown + 1} of {emails.length}…</p>}
         {emails.length > 0 && shown >= emails.length && <SkippedSummary emails={emails} />}
       </div>
       {rows > 0 && (
         <div className="mt-5 px-5">
-          <p className="mb-2 flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-ink/45"><Sparkles size={12} className="text-sixt" /> Your trip</p>
+          <h2 className="mb-2 text-[16px] font-bold">Your trip</h2>
           <Card className="divide-y divide-ink/5 py-1">
             {lines.slice(0, rows).map((l) => (
               <div key={l.k} className="fade-up flex items-start justify-between gap-3 py-2.5">
-                <span className="pt-0.5 text-[12px] text-ink/45">{l.k}</span>
+                <span className="pt-0.5 text-[13px] text-ink-3">{l.k}</span>
                 <div className="text-right">
-                  <p className="text-[13.5px] font-semibold leading-tight">{l.v}</p>
+                  <p className="text-[14.5px] font-semibold leading-tight">{l.v}</p>
                   <div className="mt-1">{l.s && <SourceChip source={l.s} />}</div>
                 </div>
               </div>
@@ -234,7 +234,7 @@ function SkippedSummary({ emails }: { emails: ClassifiedEmail[] }) {
     skipped.reduce<Record<string, number>>((m, e) => ({ ...m, [e.vacation.category]: (m[e.vacation.category] ?? 0) + 1 }), {}),
   ).map(([c, n]) => `${n} ${(skipLabel[c] ?? c).toLowerCase()}`);
   return (
-    <p className="fade-up flex items-center gap-2 px-1 pt-1 text-xs text-ink/45">
+    <p className="fade-up flex items-center gap-2 px-1 pt-1 text-xs text-ink-3">
       <EyeOff size={12} className="shrink-0" /> {skipped.length} other emails not read ({counts.join(", ")})
     </p>
   );
@@ -372,14 +372,14 @@ export function Voice({ onDone }: { onDone: (trip: Trip, transcript: string, fil
           <Btn onClick={submit} disabled={mode === "thinking" || mode === "listening" || reading || (!shown && !files.length)}>
             {mode === "thinking" ? <><Loader2 size={16} className="animate-spin" /> Planning your trip…</> : "Plan my rental"}
           </Btn>
-          <div className="flex justify-center gap-4 text-[12px] text-ink/50">
+          <div className="flex justify-center gap-4 text-[13px] text-ink-3">
             <button onClick={() => { stop(); setMode("typing"); }} className="flex items-center gap-1 hover:text-ink"><Keyboard size={13} /> Type instead</button>
             <button onClick={example} className="flex items-center gap-1 hover:text-ink"><Sparkles size={13} /> Use an example</button>
           </div>
         </div>
       }
     >
-      <Header title="Tell me about your trip" sub="Where, when, how many of you, anything special. Talk like you would to a friend." kicker="Step 1 of 3" />
+      <Header title="Tell me about your trip" sub="Where, when, how many of you, anything special. Talk like you would to a friend." step={1} />
       <div className="px-5">
         {mode === "typing" ? (
           <Card>
@@ -389,7 +389,7 @@ export function Voice({ onDone }: { onDone: (trip: Trip, transcript: string, fil
               onChange={(e) => setText(e.target.value)}
               rows={6}
               placeholder={EXAMPLE_TRANSCRIPT}
-              className="w-full resize-none rounded-xl bg-paper p-3 text-[14px] outline-none ring-sixt/40 focus:ring-2"
+              className="w-full resize-none rounded-xl bg-paper p-3 text-[15px] outline-none ring-sixt/40 focus:ring-2"
             />
           </Card>
         ) : (
@@ -401,12 +401,12 @@ export function Voice({ onDone }: { onDone: (trip: Trip, transcript: string, fil
             >
               {mode === "listening" ? <Square size={36} fill="currentColor" /> : <Mic size={48} />}
             </button>
-            <p className="mt-4 text-[13px] text-ink/50">
+            <p className="mt-4 text-[14px] text-ink-3">
               {mode === "listening" ? "Listening… tap to stop" : supported ? "Tap and talk" : "Voice isn't supported in this browser. Type instead."}
             </p>
             <div className="mt-5 min-h-[120px] w-full rounded-2xl bg-white p-4 text-[16px] leading-relaxed shadow-[0_1px_3px_rgba(0,0,0,.06)]">
               {shown ? (
-                <p>“{text}{interim && <span className="text-ink/40"> {interim}</span>}”</p>
+                <p>“{text}{interim && <span className="text-ink-3"> {interim}</span>}”</p>
               ) : (
                 <p className="text-ink/30">“I need a car for three days in Italy. We&apos;re going skiing, four of us…”</p>
               )}
@@ -418,23 +418,23 @@ export function Voice({ onDone }: { onDone: (trip: Trip, transcript: string, fil
           {files.length > 0 && (
             <div className="mb-2 flex flex-wrap gap-1.5">
               {files.map((f, i) => (
-                <span key={i} className="fade-up inline-flex max-w-full items-center gap-1.5 rounded-full bg-white py-1 pl-2.5 pr-1 text-[12px] font-medium shadow-[0_1px_3px_rgba(0,0,0,.08)]">
+                <span key={i} className="fade-up inline-flex max-w-full items-center gap-1.5 rounded-full bg-white py-1 pl-2.5 pr-1 text-[13px] font-medium shadow-[0_1px_3px_rgba(0,0,0,.08)]">
                   {f.kind === "image" ? <ImageIcon size={13} className="shrink-0 text-sixt" /> : <FileText size={13} className="shrink-0 text-sixt" />}
                   <span className="truncate">{f.payload.name}</span>
-                  <button onClick={() => setFiles((cur) => cur.filter((_, j) => j !== i))} aria-label={`Remove ${f.payload.name}`} className="rounded-full p-0.5 text-ink/40 hover:bg-ink/5 hover:text-ink"><X size={13} /></button>
+                  <button onClick={() => setFiles((cur) => cur.filter((_, j) => j !== i))} aria-label={`Remove ${f.payload.name}`} className="rounded-full p-0.5 text-ink-3 hover:bg-ink/5 hover:text-ink"><X size={13} /></button>
                 </span>
               ))}
             </div>
           )}
           {files.length < MAX_ATTACH && (
-            <button onClick={() => fileRef.current?.click()} disabled={reading} className="flex w-full items-center justify-center gap-2 rounded-2xl border border-dashed border-ink/20 px-3 py-3 text-[13px] font-medium text-ink/60 transition hover:border-sixt hover:text-ink disabled:opacity-50">
+            <button onClick={() => fileRef.current?.click()} disabled={reading} className="flex w-full items-center justify-center gap-2 rounded-2xl border border-dashed border-ink/20 px-3 py-3 text-[14px] font-medium text-ink-2 transition hover:border-sixt hover:text-ink disabled:opacity-50">
               {reading ? <Loader2 size={15} className="animate-spin" /> : <Paperclip size={15} />}
               {files.length ? "Add another file" : "Attach tickets or bookings"}
               <span className="text-ink/35">· optional</span>
             </button>
           )}
         </div>
-        {err && <p className="mt-3 flex items-center gap-2 rounded-xl bg-red-50 p-2.5 text-[12px] text-red-700"><CircleAlert size={14} /> {err}</p>}
+        {err && <p className="mt-3 flex items-center gap-2 rounded-xl bg-red-50 p-2.5 text-[13px] text-red-700"><CircleAlert size={14} /> {err}</p>}
       </div>
     </Screen>
   );
@@ -475,11 +475,11 @@ export function TripConfirm({ trip: initial, transcript, files, onDone }: { trip
   const assumed = lines.filter((l) => l.s?.kind === "assumed").length;
   return (
     <Screen footer={editing ? <Btn variant="dark" onClick={save}>Save changes</Btn> : <Btn onClick={() => onDone(t)}>Looks right</Btn>}>
-      <Header title="Here's your trip" sub={assumed ? `We filled in ${assumed} thing${assumed > 1 ? "s" : ""} you didn't mention. Check the dashed ones.` : lines.some((l) => l.s?.kind === "file") ? "Everything came from what you said and attached." : "Everything came from what you said."} kicker="Step 1 of 3" />
+      <Header title="Here's your trip" sub={assumed ? `We filled in ${assumed} thing${assumed > 1 ? "s" : ""} you didn't mention. Check the dashed ones.` : lines.some((l) => l.s?.kind === "file") ? "Everything came from what you said and attached." : "Everything came from what you said."} step={1} />
       <div className="space-y-3 px-5">
-        {transcript && <p className="rounded-2xl bg-ink/5 px-3.5 py-2.5 text-[12.5px] italic leading-snug text-ink/60">“{transcript}”</p>}
+        {transcript && <p className="rounded-2xl bg-ink/5 px-3.5 py-2.5 text-[13px] italic leading-snug text-ink-2">“{transcript}”</p>}
         {!!files?.attached.length && (
-          <div className="flex flex-wrap items-center gap-1.5 text-[11.5px] text-ink/55">
+          <div className="flex flex-wrap items-center gap-1.5 text-[12.5px] text-ink-2">
             <Paperclip size={12} />
             {files.attached.map((n) => (
               <span key={n} className={`rounded-full px-2 py-0.5 font-medium ${files.unread.includes(n) ? "bg-red-50 text-red-700 line-through" : "bg-sixt/10 text-sixt-dark"}`}>{n}</span>
@@ -489,13 +489,13 @@ export function TripConfirm({ trip: initial, transcript, files, onDone }: { trip
         )}
         {!editing ? (
           <Card className="py-1">
-            <div className="flex justify-end pt-2"><button onClick={() => setEditing(true)} className="flex items-center gap-1 rounded-full bg-ink/5 px-2.5 py-1 text-[11px] font-semibold text-ink/70 hover:bg-ink/10"><Pencil size={11} /> Edit</button></div>
+            <div className="flex justify-end pt-2"><button onClick={() => setEditing(true)} className="flex items-center gap-1 rounded-full bg-ink/5 px-2.5 py-1 text-[12px] font-semibold text-ink-2 hover:bg-ink/10"><Pencil size={11} /> Edit</button></div>
             <div className="divide-y divide-ink/5">
               {lines.map((l) => (
                 <div key={l.k} className="fade-up flex items-start justify-between gap-3 py-2.5">
-                  <span className="pt-0.5 text-[12px] text-ink/45">{l.k}</span>
+                  <span className="pt-0.5 text-[13px] text-ink-3">{l.k}</span>
                   <div className="text-right">
-                    <p className="text-[13.5px] font-semibold leading-tight">{l.v}</p>
+                    <p className="text-[14.5px] font-semibold leading-tight">{l.v}</p>
                     <div className="mt-1">{l.s && <SourceChip source={l.s} />}</div>
                   </div>
                 </div>
@@ -503,7 +503,7 @@ export function TripConfirm({ trip: initial, transcript, files, onDone }: { trip
             </div>
           </Card>
         ) : (
-          <Card className="space-y-3 text-[13px]">
+          <Card className="space-y-3 text-[14px]">
             <Field label="Pick up at"><input value={form.place} onChange={(e) => setForm({ ...form, place: e.target.value })} className="w-full rounded-lg bg-paper px-3 py-2 outline-none focus:ring-2 focus:ring-sixt/40" /></Field>
             <div className="grid grid-cols-2 gap-2">
               <Field label="Date"><input type="date" value={form.date} onChange={(e) => setForm({ ...form, date: e.target.value })} className="w-full rounded-lg bg-paper px-2 py-2 outline-none" /></Field>
@@ -523,7 +523,7 @@ export function TripConfirm({ trip: initial, transcript, files, onDone }: { trip
 }
 
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
-  return <label className="block"><span className="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-ink/40">{label}</span>{children}</label>;
+  return <label className="block"><span className="mb-1.5 block text-[14px] font-medium text-ink-2">{label}</span>{children}</label>;
 }
 
 // ---------------------------------------------------------------- Booking (note → add-ons, real MCP)
@@ -630,16 +630,16 @@ export function BookingScreen({ trip: initialTrip, transcript = "", onBooked }: 
     : state === "review" && pending ? (
       <div className="space-y-2">
         <Btn onClick={applyPicks}>Update my rental · {changes} change{changes > 1 ? "s" : ""}</Btn>
-        <p className="text-center text-[10.5px] leading-snug text-ink/45">We&apos;ll re-check the price with SIXT before you book.</p>
+        <p className="text-center text-[12px] leading-snug text-ink-3">We&apos;ll re-check the price with SIXT before you book.</p>
       </div>
     )
     : state === "review" ? (
       <div className="space-y-2">
         <Btn onClick={confirm} disabled={updating || !seenAll}>
-          {updating ? <><Loader2 size={16} className="animate-spin" /> Updating price…</> : seenAll ? `Book · ${booking!.summary.total_price}` : <><ChevronDown size={16} /> Scroll to review before booking</>}
+          {updating ? <><Loader2 size={16} className="animate-spin" /> Updating price…</> : seenAll ? <span className="tabular">Book · {booking!.summary.total_price}</span> : <><ChevronDown size={16} /> Scroll to review before booking</>}
         </Btn>
-        <button onClick={() => setShowPrice(true)} className="flex w-full items-center justify-center gap-1 text-[12px] font-semibold text-ink/70 hover:text-ink"><Receipt size={13} /> See price details</button>
-        <p className="text-center text-[10.5px] leading-snug text-ink/45">Pay at check-in, not now. Free cancellation until 24h before. By booking you accept SIXT&apos;s rental terms.</p>
+        <button onClick={() => setShowPrice(true)} className="flex w-full items-center justify-center gap-1 text-[13px] font-semibold text-ink-2 hover:text-ink"><Receipt size={13} /> See price details</button>
+        <p className="text-center text-[12px] leading-snug text-ink-3">Pay at check-in, not now. Free cancellation until 24h before. By booking you accept SIXT&apos;s rental terms.</p>
       </div>
     )
     : state === "confirming" ? <Btn disabled><Loader2 size={16} className="animate-spin" /> Booking…</Btn>
@@ -648,30 +648,30 @@ export function BookingScreen({ trip: initialTrip, transcript = "", onBooked }: 
   return (
     <>
     <Screen footer={footer} onReachEnd={state === "review" ? onReachEnd : undefined}>
-      <Header title={trip.pickupQuery.value} sub={`${fmtDate(trip.pickupDate.value)} → ${fmtDate(trip.returnDate.value)} · ${people} travellers · ${trip.bags.value} bags`} kicker="Step 2 of 3" />
+      <Header title={trip.pickupQuery.value} sub={`${fmtDate(trip.pickupDate.value)} → ${fmtDate(trip.returnDate.value)} · ${people} travellers · ${trip.bags.value} bags`} step={2} />
       <div className="space-y-3 px-5">
         {state === "edit" && (
           <Card className="fade-up">
-            <label htmlFor="note" className="text-[15px] font-bold">{transcript ? "Anything else?" : "Anything we should know?"}</label>
-            <p className="mt-0.5 text-[12px] text-ink/50">{transcript ? "We already heard you. Add anything you forgot." : "Write it like a text message. We'll set up the extras."}</p>
+            <label htmlFor="note" className="text-[16px] font-bold">{transcript ? "Anything else?" : "Anything we should know?"}</label>
+            <p className="mt-0.5 text-[13px] text-ink-3">{transcript ? "We already heard you. Add anything you forgot." : "Write it like a text message. We'll set up the extras."}</p>
             <textarea
               id="note"
               value={note}
               onChange={(e) => setNote(e.target.value)}
               rows={3}
               placeholder="We're travelling with our 3-year-old, and my wife will drive too"
-              className="mt-3 w-full resize-none rounded-xl bg-paper p-3 text-[14px] outline-none ring-sixt/40 focus:ring-2"
+              className="mt-3 w-full resize-none rounded-xl bg-paper p-3 text-[15px] outline-none ring-sixt/40 focus:ring-2"
             />
             <div className="mt-2 flex flex-wrap gap-1.5">
               {["My wife drives too", "We bring our own skis", "Need CarPlay"].map((s) => (
-                <button key={s} onClick={() => setNote((n) => (n ? `${n}, ${s.toLowerCase()}` : s))} className="rounded-full border border-ink/10 px-2.5 py-1 text-[11px] text-ink/60 hover:bg-ink/5">+ {s}</button>
+                <button key={s} onClick={() => setNote((n) => (n ? `${n}, ${s.toLowerCase()}` : s))} className="rounded-full border border-ink/10 px-2.5 py-1 text-[12px] text-ink-2 hover:bg-ink/5">+ {s}</button>
               ))}
             </div>
           </Card>
         )}
 
         {state === "preparing" && (switching ? (
-          <Card className="fade-up"><p className="flex items-center gap-2 text-[13px] font-medium"><Loader2 size={15} className="animate-spin text-sixt" /> {switching}</p><p className="mt-1 text-[11.5px] text-ink/50">Updating your reservation with SIXT.</p></Card>
+          <Card className="fade-up"><p className="flex items-center gap-2 text-[14px] font-medium"><Loader2 size={15} className="animate-spin text-sixt" /> {switching}</p><p className="mt-1 text-[12.5px] text-ink-3">Updating your reservation with SIXT.</p></Card>
         ) : <Preparing />)}
 
         {state === "error" && (
@@ -711,10 +711,10 @@ function ExtraDayCard({ b, selected, onToggle, onNo }: { b: PreparedBooking; sel
   return (
     <Card className={`fade-up transition ${selected ? "ring-2 ring-sixt" : ""}`}>
       <div className="flex gap-3">
-        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-sixt/10 text-sixt"><CalendarPlus size={15} /></span>
+        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-ink/[.06] text-ink"><CalendarPlus size={15} /></span>
         <div className="min-w-0 flex-1">
-          <p className="text-[14px] font-bold leading-tight">No rush on the way back?</p>
-          <p className="mt-1 text-[12.5px] leading-snug text-ink/65">
+          <p className="text-[15px] font-bold leading-tight">No rush on the way back?</p>
+          <p className="mt-1 text-[13px] leading-snug text-ink-2">
             Keep the car until {fmtDate(e.newReturnDate)} and drive to the airport relaxed. {Math.round(e.extraTotal) < 0
               ? `The longer-rental rate kicks in, so ${e.days} days costs €${Math.abs(e.extraTotal).toFixed(0)} less than ${e.days - 1}, everything included.`
               : Math.round(e.extraTotal) === 0
@@ -726,24 +726,24 @@ function ExtraDayCard({ b, selected, onToggle, onNo }: { b: PreparedBooking; sel
       {/* visual: old return day crossed over to the new one, like the car tile in the suggestion card */}
       <div className="mt-3 flex items-center gap-3 rounded-xl bg-paper p-2.5 pl-3">
         <div className="min-w-0 flex-1">
-          <p className="text-[13.5px] font-semibold leading-tight">{e.days} days instead of {e.days - 1}</p>
-          <p className="text-[11.5px] text-ink/50">Return {fmtDate(e.newReturnDate)} · {Math.round(e.extraTotal) < 0 ? `€${Math.abs(e.extraTotal).toFixed(0)} less for the trip` : Math.round(e.extraTotal) === 0 ? "free" : `${e.estimated ? "about " : ""}€${e.extraTotal.toFixed(0)} more for the trip`}</p>
+          <p className="text-[14.5px] font-semibold leading-tight">{e.days} days instead of {e.days - 1}</p>
+          <p className="text-[12.5px] text-ink-3">Return {fmtDate(e.newReturnDate)} · {Math.round(e.extraTotal) < 0 ? `€${Math.abs(e.extraTotal).toFixed(0)} less for the trip` : Math.round(e.extraTotal) === 0 ? "free" : `${e.estimated ? "about " : ""}€${e.extraTotal.toFixed(0)} more for the trip`}</p>
         </div>
         <div className="flex shrink-0 items-center gap-1.5" aria-hidden>
           <span className="flex h-11 w-10 flex-col overflow-hidden rounded-lg bg-white text-center opacity-50 shadow-[0_1px_2px_rgba(0,0,0,.08)]">
             <span className="bg-ink/40 text-[8.5px] font-bold uppercase leading-[14px] text-white">{day(oldReturn)}</span>
-            <span className="text-[15px] font-black leading-[28px] text-ink/60 line-through">{num(oldReturn)}</span>
+            <span className="text-[16px] font-black leading-[28px] text-ink-2 line-through">{num(oldReturn)}</span>
           </span>
           <ChevronRight size={14} className="text-ink/30" />
           <span className="flex h-11 w-10 flex-col overflow-hidden rounded-lg bg-white text-center shadow-[0_2px_6px_rgba(255,95,0,.25)] ring-1 ring-sixt/40">
             <span className="bg-sixt text-[8.5px] font-bold uppercase leading-[14px] text-white">{day(next)}</span>
-            <span className="text-[15px] font-black leading-[28px]">{num(next)}</span>
+            <span className="text-[16px] font-black leading-[28px]">{num(next)}</span>
           </span>
         </div>
       </div>
       <div className="mt-3 flex items-center gap-2">
         <PickButton selected={selected} onClick={onToggle} label="Keep it a day longer" selectedLabel="Extra day added" />
-        {!selected && <button onClick={onNo} className="rounded-xl px-3 py-2 text-[12.5px] text-ink/50 hover:bg-ink/5">Not needed</button>}
+        {!selected && <button onClick={onNo} className="min-h-11 whitespace-nowrap rounded-xl px-3 text-[14px] text-ink-2 hover:bg-ink/5">Not needed</button>}
       </div>
     </Card>
   );
@@ -755,22 +755,22 @@ function SuggestionCard({ b, selected, onToggle, onNo }: { b: PreparedBooking; s
   return (
     <Card className={`fade-up transition ${selected ? "ring-2 ring-sixt" : ""}`}>
       <div className="flex gap-3">
-        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-sixt/10 text-sixt"><History size={15} /></span>
+        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-ink/[.06] text-ink"><History size={15} /></span>
         <div className="min-w-0 flex-1">
-          <p className="text-[14px] font-bold leading-tight">We remember what you like</p>
-          <p className="mt-1 text-[12.5px] leading-snug text-ink/65">{u.reason}</p>
+          <p className="text-[15px] font-bold leading-tight">We remember what you like</p>
+          <p className="mt-1 text-[13px] leading-snug text-ink-2">{u.reason}</p>
         </div>
       </div>
       <div className="mt-3 flex items-center gap-3 rounded-xl bg-paper p-2.5 pl-3">
         <div className="min-w-0 flex-1">
-          <p className="text-[13.5px] font-semibold leading-tight">{u.offer.title}</p>
-          <p className="text-[11.5px] text-ink/50">{u.offer.bags_count} bags · {u.offer.transmission_type[0].toUpperCase() + u.offer.transmission_type.slice(1)} · €{u.extraTotal.toFixed(0)} more for the trip</p>
+          <p className="text-[14.5px] font-semibold leading-tight">{u.offer.title}</p>
+          <p className="text-[12.5px] text-ink-3">{u.offer.bags_count} bags · {u.offer.transmission_type[0].toUpperCase() + u.offer.transmission_type.slice(1)} · €{u.extraTotal.toFixed(0)} more for the trip</p>
         </div>
         {u.offer.image && <img onError={(e) => (e.currentTarget.style.display = "none")} src={u.offer.image} alt="" className="h-10 w-20 object-contain" />}
       </div>
       <div className="mt-3 flex items-center gap-2">
         <PickButton selected={selected} onClick={onToggle} label={`Take the ${u.offer.title.split(" ").slice(0, 2).join(" ")}`} selectedLabel={`${u.offer.title.split(" ").slice(0, 2).join(" ")} selected`} />
-        {!selected && <button onClick={onNo} className="rounded-xl px-3 py-2 text-[12.5px] text-ink/50 hover:bg-ink/5">I&apos;m happy with mine</button>}
+        {!selected && <button onClick={onNo} className="min-h-11 whitespace-nowrap rounded-xl px-3 text-[14px] text-ink-2 hover:bg-ink/5">I&apos;m happy with mine</button>}
       </div>
     </Card>
   );
@@ -778,11 +778,11 @@ function SuggestionCard({ b, selected, onToggle, onNo }: { b: PreparedBooking; s
 
 function PickButton({ selected, onClick, label, selectedLabel }: { selected: boolean; onClick: () => void; label: string; selectedLabel: string }) {
   return selected ? (
-    <button onClick={onClick} className="flex items-center gap-1.5 rounded-xl bg-sixt/10 px-3.5 py-2 text-[12.5px] font-semibold text-sixt-dark ring-1 ring-sixt/40 hover:bg-sixt/15" aria-pressed="true">
-      <Check size={14} strokeWidth={3} /> {selectedLabel} <span className="ml-1 font-normal text-ink/45">· Undo</span>
+    <button onClick={onClick} className="flex min-h-11 items-center gap-1.5 whitespace-nowrap rounded-xl bg-sixt/10 px-4 text-[14px] font-semibold text-sixt-dark ring-1 ring-sixt/40 hover:bg-sixt/15" aria-pressed="true">
+      <Check size={14} strokeWidth={3} /> {selectedLabel} <span className="ml-1 font-normal text-ink-3">· Undo</span>
     </button>
   ) : (
-    <button onClick={onClick} className="rounded-xl bg-sixt px-3.5 py-2 text-[12.5px] font-semibold text-white shadow-[0_4px_14px_-4px_rgba(255,95,0,.6)] hover:bg-sixt-dark" aria-pressed="false">{label}</button>
+    <button onClick={onClick} className="min-h-11 whitespace-nowrap rounded-xl bg-sixt px-4 text-[14px] font-semibold text-white shadow-[0_4px_14px_-4px_rgba(255,95,0,.6)] hover:bg-sixt-dark" aria-pressed="false">{label}</button>
   );
 }
 
@@ -796,7 +796,7 @@ function Preparing() {
   return (
     <Card className="fade-up space-y-2.5">
       {steps.map((s, i) => (
-        <p key={s} className={`flex items-center gap-2.5 text-[13px] transition ${i > n ? "text-ink/25" : "text-ink"}`}>
+        <p key={s} className={`flex items-center gap-2.5 text-[14px] transition ${i > n ? "text-ink/25" : "text-ink"}`}>
           {i < n ? <Check size={15} className="text-emerald-600" /> : i === n ? <Loader2 size={15} className="animate-spin text-sixt" /> : <span className="h-[15px] w-[15px] rounded-full border border-ink/15" />}
           {s}
         </p>
@@ -827,15 +827,14 @@ function Review({ b, recommendedId, updating, error, onChange, tips }: {
   return (
     <div className="fade-up space-y-3">
       <Card className="overflow-hidden p-0">
-        <div className="flex items-center gap-3 bg-gradient-to-br from-paper to-white p-4">
+        <div className="flex items-center gap-3 p-4">
           <div className="min-w-0 flex-1">
-            <p className="text-[11px] font-semibold uppercase tracking-wider text-sixt">Your size, reserved</p>
-            <p className="mt-1 text-[17px] font-black leading-tight">{b.offer.passengers_count} seats · {b.offer.bags_count} bags</p>
-            <p className="text-[12px] capitalize text-ink/55">{b.offer.transmission_type} · e.g. {b.offer.title}</p>
+            <p className="text-[17px] font-black leading-tight">{b.offer.passengers_count} seats · {b.offer.bags_count} bags reserved</p>
+            <p className="text-[13px] capitalize text-ink-2">{b.offer.transmission_type} · e.g. {b.offer.title}</p>
           </div>
           {b.offer.image && <img onError={(e) => (e.currentTarget.style.display = "none")} src={b.offer.image} alt="" className="h-16 w-28 object-contain" />}
         </div>
-        <p className="flex items-center gap-1.5 border-t border-ink/5 px-4 py-2 text-[11.5px] text-ink/55"><MapPin size={12} className="text-sixt" /> You pick the exact car on the lot, at check-in.</p>
+        <p className="flex items-center gap-1.5 border-t border-ink/5 px-4 py-2 text-[12.5px] text-ink-2"><MapPin size={12} className="text-sixt" /> You pick the exact car on the lot, at check-in.</p>
       </Card>
 
       {tips}
@@ -860,11 +859,11 @@ function Review({ b, recommendedId, updating, error, onChange, tips }: {
                   <span className={`mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full border-2 ${active ? "border-sixt" : "border-ink/25"}`}>{active && <span className="h-2 w-2 rounded-full bg-sixt" />}</span>
                   <span className="min-w-0 flex-1">
                     <span className="flex items-center justify-between gap-2">
-                      <span className="text-[13px] font-semibold">{p.name}</span>
-                      <span className="shrink-0 text-[11px] text-ink/50">{p.price_label}</span>
+                      <span className="text-[14px] font-semibold">{p.name}</span>
+                      <span className="shrink-0 text-[12px] text-ink-3">{p.price_label}</span>
                     </span>
-                    <span className="block text-[11.5px] text-ink/55">{p.deductible_text}</span>
-                    {p.id === recommendedId && <span className="mt-1 inline-block rounded-full bg-sixt px-1.5 py-0.5 text-[9.5px] font-bold uppercase tracking-wide text-white">Recommended for your trip</span>}
+                    <span className="block text-[12.5px] text-ink-2">{p.deductible_text}</span>
+                    {p.id === recommendedId && <span className="mt-1 inline-block rounded-full bg-sixt px-1.5 py-0.5 text-[11px] font-bold uppercase tracking-wide text-white">Recommended for your trip</span>}
                   </span>
                 </button>
               );
@@ -876,7 +875,7 @@ function Review({ b, recommendedId, updating, error, onChange, tips }: {
       {/* Extras */}
       <Card className={updating ? "opacity-60 transition" : "transition"}>
         <div className="mb-2 flex items-center justify-between">
-          <p className="text-[11px] font-semibold uppercase tracking-wider text-ink/40">Extras</p>
+          <h2 className="text-[16px] font-bold">Extras</h2>
           <EditBtn open={editExtras} onClick={() => setEditExtras((v) => !v)} />
         </div>
         <div className="space-y-3">
@@ -890,28 +889,28 @@ function Review({ b, recommendedId, updating, error, onChange, tips }: {
               </div>
             );
           })}
-          {!b.addOns.length && <p className="text-[12px] text-ink/50">No extras needed.</p>}
+          {!b.addOns.length && <p className="text-[13px] text-ink-3">No extras needed.</p>}
         </div>
         {editExtras && (
           <div className="mt-3 space-y-1 border-t border-ink/5 pt-3">
-            <p className="mb-1 text-[11px] text-ink/45">Add more</p>
+            <p className="mb-1 text-[12px] text-ink-3">Add more</p>
             {b.available.filter((x) => !b.addOns.some((a) => a.charge_code === x.charge_code)).map((x) => (
               <div key={x.charge_code} className="flex items-center justify-between gap-2 py-1">
-                <span className="min-w-0 text-[12.5px]">{x.title}<span className="block text-[10.5px] text-ink/45">{x.price_label}</span></span>
-                <button disabled={updating} onClick={() => setQty(x.charge_code, 1)} className="shrink-0 rounded-full border border-ink/15 px-2.5 py-1 text-[11px] font-semibold hover:bg-ink/5 disabled:opacity-40">+ Add</button>
+                <span className="min-w-0 text-[13px]">{x.title}<span className="block text-[12px] text-ink-3">{x.price_label}</span></span>
+                <button disabled={updating} onClick={() => setQty(x.charge_code, 1)} className="shrink-0 rounded-full border border-ink/15 px-2.5 py-1 text-[12px] font-semibold hover:bg-ink/5 disabled:opacity-40">+ Add</button>
               </div>
             ))}
           </div>
         )}
       </Card>
 
-      {error && <p className="flex items-center gap-2 rounded-xl bg-red-50 p-2.5 text-[12px] text-red-700"><CircleAlert size={14} /> {error}</p>}
+      {error && <p className="flex items-center gap-2 rounded-xl bg-red-50 p-2.5 text-[13px] text-red-700"><CircleAlert size={14} /> {error}</p>}
 
-      <button onClick={() => setShowTrace((s) => !s)} className="flex w-full items-center justify-center gap-1 text-[11.5px] text-ink/45">
+      <button onClick={() => setShowTrace((s) => !s)} className="flex w-full items-center justify-center gap-1 text-[12.5px] text-ink-3">
         <ChevronRight size={12} className={`transition ${showTrace ? "rotate-90" : ""}`} /> What the agent did · {b.trace.length} SIXT calls
       </button>
       {showTrace && (
-        <div className="space-y-1 rounded-2xl bg-ink p-3 font-mono text-[10.5px] text-white/70">
+        <div className="space-y-1 rounded-2xl bg-ink p-3 font-mono text-[12px] text-white/70">
           {b.trace.map((t, i) => (
             <p key={i} className={t.ok ? "" : "text-red-400"}><span className="text-sixt">{t.tool}</span> {t.summary} <span className="text-white/30">{t.ms}ms</span></p>
           ))}
@@ -923,7 +922,7 @@ function Review({ b, recommendedId, updating, error, onChange, tips }: {
 
 function EditBtn({ open, onClick }: { open: boolean; onClick: () => void }) {
   return (
-    <button onClick={onClick} className="shrink-0 rounded-full bg-ink/5 px-2.5 py-1 text-[11px] font-semibold text-ink/70 hover:bg-ink/10">
+    <button onClick={onClick} className="min-h-9 shrink-0 rounded-full bg-ink/[.06] px-3.5 text-[13px] font-semibold text-ink hover:bg-ink/10">
       {open ? "Done" : "Edit"}
     </button>
   );
@@ -932,9 +931,9 @@ function EditBtn({ open, onClick }: { open: boolean; onClick: () => void }) {
 function Stepper({ qty, max, disabled, onChange }: { qty: number; max: number; disabled: boolean; onChange: (q: number) => void }) {
   return (
     <div className="flex shrink-0 items-center gap-1.5">
-      <button disabled={disabled} onClick={() => onChange(qty - 1)} aria-label="Less" className="h-7 w-7 rounded-full border border-ink/15 text-[15px] leading-none hover:bg-ink/5 disabled:opacity-40">−</button>
-      <span className="w-3 text-center text-[13px] font-semibold">{qty}</span>
-      <button disabled={disabled || qty >= max} onClick={() => onChange(qty + 1)} aria-label="More" className="h-7 w-7 rounded-full border border-ink/15 text-[15px] leading-none hover:bg-ink/5 disabled:opacity-40">+</button>
+      <button disabled={disabled} onClick={() => onChange(qty - 1)} aria-label="Less" className="h-7 w-7 rounded-full border border-ink/15 text-[16px] leading-none hover:bg-ink/5 disabled:opacity-40">−</button>
+      <span className="w-3 text-center text-[14px] font-semibold">{qty}</span>
+      <button disabled={disabled || qty >= max} onClick={() => onChange(qty + 1)} aria-label="More" className="h-7 w-7 rounded-full border border-ink/15 text-[16px] leading-none hover:bg-ink/5 disabled:opacity-40">+</button>
     </div>
   );
 }
@@ -942,10 +941,10 @@ function Stepper({ qty, max, disabled, onChange }: { qty: number; max: number; d
 function Row({ icon, title, sub, reason }: { icon: React.ReactNode; title: string; sub?: string; reason: string }) {
   return (
     <div className="flex gap-3">
-      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-sixt/10 text-sixt">{icon}</span>
+      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-ink/[.06] text-ink">{icon}</span>
       <div className="min-w-0 flex-1">
-        <div className="flex justify-between gap-2"><p className="text-[13.5px] font-semibold">{title}</p>{sub && <p className="shrink-0 text-[11px] text-ink/45">{sub}</p>}</div>
-        <p className="text-[12px] leading-snug text-ink/55">{reason}</p>
+        <div className="flex justify-between gap-2"><p className="text-[14.5px] font-semibold">{title}</p>{sub && <p className="shrink-0 text-[12px] text-ink-3">{sub}</p>}</div>
+        <p className="text-[13px] leading-snug text-ink-2">{reason}</p>
       </div>
     </div>
   );
@@ -957,25 +956,25 @@ export function Confirmed({ b, reservationId, onNext }: { b: PreparedBooking; re
   return (
     <>
     {showPrice && <PriceSheet summary={b.summary} onClose={() => setShowPrice(false)} />}
-    <Screen footer={<div className="space-y-2"><Btn variant="dark" onClick={onNext}>Done</Btn><button onClick={() => setShowPrice(true)} className="flex w-full items-center justify-center gap-1 text-[12px] font-semibold text-ink/60 hover:text-ink"><Receipt size={13} /> Price details</button></div>}>
+    <Screen footer={<div className="space-y-2"><Btn variant="dark" onClick={onNext}>Done</Btn><button onClick={() => setShowPrice(true)} className="flex w-full items-center justify-center gap-1 text-[13px] font-semibold text-ink-2 hover:text-ink"><Receipt size={13} /> Price details</button></div>}>
       <div className="px-5 pt-6">
         <div className="fade-up flex h-16 w-16 items-center justify-center rounded-full bg-emerald-500 text-white shadow-[0_8px_24px_-6px_rgba(16,185,129,.6)]"><Check size={32} strokeWidth={3} /></div>
         <h1 className="mt-5 text-[30px] font-black uppercase leading-none">You&apos;re booked</h1>
-        <p className="mt-2 font-mono text-[12px] text-ink/50">Reservation {reservationId}</p>
+        <p className="mt-2 font-mono text-[13px] text-ink-3">Reservation {reservationId}</p>
       </div>
       <div className="mt-6 space-y-3 px-5">
-        <Card className="space-y-2.5 text-[13px]">
+        <Card className="space-y-2.5 text-[14px]">
           <Line k="Pick up" v={`${b.summary.pickup_location}, ${fmtDate(b.summary.pickup_at)}`} />
           <Line k="Return" v={`${b.summary.return_location}, ${fmtDate(b.summary.return_at)}`} />
-          <Line k="Total" v={`${b.summary.total_price}, ${b.summary.payment_plan}`} />
+          <Line k="Total" v={`${b.summary.total_price}, paid at check-in`} />
         </Card>
         <Card className="flex gap-3">
-          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-sixt/10 text-sixt"><Clock size={15} /></span>
-          <p className="text-[13px] leading-snug">Check-in opens <b>24 hours before pickup</b>. See the cars on the lot and pick yours, like choosing a seat.</p>
+          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-ink/[.06] text-ink"><Clock size={15} /></span>
+          <p className="text-[14px] leading-snug">Check-in opens <b>24 hours before pickup</b>. See the cars on the lot and pick yours, like choosing a seat.</p>
         </Card>
         <Card className="flex gap-3">
-          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-sixt/10 text-sixt"><Plane size={15} /></span>
-          <p className="text-[13px] leading-snug">We&apos;re tracking your flight. If it&apos;s late, your car waits.</p>
+          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-ink/[.06] text-ink"><Plane size={15} /></span>
+          <p className="text-[14px] leading-snug">We&apos;re tracking your flight. If it&apos;s late, your car waits.</p>
         </Card>
       </div>
     </Screen>
@@ -983,7 +982,7 @@ export function Confirmed({ b, reservationId, onNext }: { b: PreparedBooking; re
   );
 }
 const Line = ({ k, v }: { k: string; v: string }) => (
-  <div className="flex justify-between gap-3"><span className="text-ink/45">{k}</span><span className="text-right font-semibold">{v}</span></div>
+  <div className="flex justify-between gap-3"><span className="text-ink-3">{k}</span><span className="text-right font-semibold">{v}</span></div>
 );
 
 // ---------------------------------------------------------------- Check-in (24h before) + lot map
@@ -1019,22 +1018,28 @@ export function Lot({ trip, b, mode, pinned, onTake }: { trip: Trip; b: Prepared
     <Screen footer={footer}>
       <Header
         title={mode === "checkin" ? "Check-in is open" : "Pick your car"}
-        sub={mode === "checkin" ? `Tomorrow 11:00 · cars expected at ${b.summary.pickup_location}` : `${b.summary.pickup_location} · P2, level B`}
-        kicker={mode === "checkin" ? "24h before" : "You've landed"}
+        sub={mode === "checkin" ? `Check-in opens 24h before. Tomorrow 11:00, these cars are expected at ${b.summary.pickup_location}.` : `You've landed. ${b.summary.pickup_location}, P2, level B.`}
+        step={3}
       />
       {mode === "arrived" && missing && (
-        <div className="fade-up mx-5 mb-3 flex gap-2 rounded-xl bg-amber-100 px-3 py-2.5 text-[12.5px] leading-snug text-amber-900">
+        <div className="fade-up mx-5 mb-3 flex gap-2 rounded-xl bg-amber-100 px-3 py-2.5 text-[13px] leading-snug text-amber-900">
           <CircleAlert size={16} className="mt-0.5 shrink-0" />
           <span>The {missing} you {pinned ? "pinned" : "saw"} was taken this morning. {fitting} other cars fit your group, and upgrades in your class are on us.</span>
         </div>
       )}
       <div className="px-4">
         {!cars ? (
-          <div className="flex h-[300px] items-center justify-center rounded-[18px] bg-[#262626] text-[13px] text-white/50"><Loader2 size={16} className="mr-2 animate-spin" /> Looking at the lot…</div>
+          <div className="relative h-[300px] overflow-hidden rounded-[18px] bg-[#262626]" aria-busy="true" aria-label="Loading the parking lot">
+            <div className="grid h-full grid-cols-6 grid-rows-[1fr_70px_1fr] gap-2 p-5 opacity-60">
+              {Array.from({ length: 12 }).map((_, i) => (
+                <div key={i} className={`rounded-md bg-white/10 ${i >= 6 ? "row-start-3" : ""} animate-pulse`} style={{ animationDelay: `${(i % 6) * 90}ms` }} />
+              ))}
+            </div>
+          </div>
         ) : (
           <LotMap cars={cars} selected={sel?.spot} onSelect={setSel} />
         )}
-        <div className="mt-2 flex items-center justify-center gap-4 text-[11px] text-ink/50">
+        <div className="mt-2 flex items-center justify-center gap-4 text-[12px] text-ink-3">
           <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm bg-sixt" /> Fits your group</span>
           <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm bg-[#5a5a5a]" /> Too small</span>
           <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full bg-blue-500" /> You</span>
@@ -1045,9 +1050,9 @@ export function Lot({ trip, b, mode, pinned, onTake }: { trip: Trip; b: Prepared
         <Card className="sheet mx-4 mt-3" key={sel.spot}>
           <div className="flex items-start gap-3">
             <div className="min-w-0 flex-1">
-              <p className="text-[11px] font-semibold uppercase tracking-wider text-ink/40">Spot {sel.spot}</p>
-              <p className="text-[18px] font-black leading-tight">{sel.title}</p>
-              <div className="mt-1.5 flex gap-3 text-[11.5px] capitalize text-ink/55">
+              <p className="text-[19px] font-black leading-tight">{sel.title}</p>
+              <p className="mt-0.5 text-[14px] text-ink-2">Spot {sel.spot} · P2, level B</p>
+              <div className="mt-1.5 flex gap-3 text-[12.5px] capitalize text-ink-2">
                 <span className="flex items-center gap-1"><Users size={12} />{sel.passengers}</span>
                 <span className="flex items-center gap-1"><Briefcase size={12} />{sel.bags}</span>
                 <span className="flex items-center gap-1"><Gauge size={12} />{sel.transmission}</span>
@@ -1057,15 +1062,15 @@ export function Lot({ trip, b, mode, pinned, onTake }: { trip: Trip; b: Prepared
             {sel.image && <img onError={(e) => (e.currentTarget.style.display = "none")} src={sel.image} alt="" className="h-14 w-24 object-contain" />}
           </div>
           {sel.why && (
-            <p className="mt-3 flex gap-2 rounded-xl bg-sixt/5 p-2.5 text-[12.5px] leading-snug">
+            <p className="mt-3 flex gap-2 rounded-xl bg-sixt/5 p-2.5 text-[13px] leading-snug">
               <Sparkles size={14} className="mt-0.5 shrink-0 text-sixt" /> {sel.why}
             </p>
           )}
-          <div className="mt-3 flex items-center justify-between text-[12px]">
+          <div className="mt-3 flex items-center justify-between text-[13px]">
             <span className={`font-semibold ${sel.extraPerDay ? "" : "text-emerald-700"}`}>
               {sel.extraPerDay ? `+€${sel.extraPerDay}/day · €${sel.extraPerDay * days} total` : sel.tag === "Free upgrade" ? "Free upgrade" : "Included in your booking"}
             </span>
-            <span className="text-ink/45">Deposit €{sel.extraPerDay > 20 ? 800 : 500}</span>
+            <span className="text-ink-3">Deposit €{sel.extraPerDay > 20 ? 800 : 500}</span>
           </div>
         </Card>
       )}
@@ -1079,14 +1084,14 @@ export function Lot({ trip, b, mode, pinned, onTake }: { trip: Trip; b: Prepared
 export function Pinned({ car, onNext }: { car: LotCar; onNext: () => void }) {
   return (
     <Screen footer={<Btn variant="dark" onClick={onNext}>OK</Btn>}>
-      <Header title="Pinned" sub="We'll try to keep it for you. Your final pick happens when you land." kicker="Check-in done" />
+      <Header title="Pinned" sub="We'll try to keep it for you. Your final pick happens when you land." />
       <div className="px-5">
         <Card className="flex items-center gap-4">
           <svg viewBox="-30 -45 60 90" className="h-24 w-14"><CarTop body={car.body} fill="#ff5f00" glass="#2a1a10" /></svg>
           <div>
             <p className="text-[18px] font-black leading-tight">{car.title}</p>
-            <p className="text-[12px] text-ink/50">Spot {car.spot} (expected)</p>
-            <p className="mt-2 flex items-center gap-1.5 text-[12px] text-ink/60"><Plane size={12} className="text-sixt" /> We&apos;ll ping you when you land</p>
+            <p className="text-[13px] text-ink-3">Spot {car.spot} (expected)</p>
+            <p className="mt-2 flex items-center gap-1.5 text-[13px] text-ink-2"><Plane size={12} className="text-sixt" /> We&apos;ll ping you when you land</p>
           </div>
         </Card>
       </div>
@@ -1112,36 +1117,36 @@ export function Key({ car, reservationId, recorded, onWalkAround, validFrom, val
       <p className="pt-1 text-[28px] font-bold">{inWallet ? "Wallet" : "Your car key"}</p>
       <div className={`mt-3 overflow-hidden rounded-[20px] bg-sixt text-white shadow-[0_20px_40px_-12px_rgba(255,95,0,.55)] transition duration-700 ${adding ? "scale-95 opacity-60" : "fade-up"}`}>
         <div className="flex items-center justify-between px-4 pt-4">
-          <span className="rounded-[4px] bg-white px-1.5 py-0.5 text-[11px] font-black text-sixt">SIXT</span>
-          <span className="text-[11px] font-semibold uppercase tracking-wider opacity-80">{inWallet ? "Car key · In Wallet" : "Car key"}</span>
+          <span className="rounded-[4px] bg-white px-1.5 py-0.5 text-[12px] font-black text-sixt">SIXT</span>
+          <span className="text-[12px] font-semibold uppercase tracking-wider opacity-80">{inWallet ? "Car key · In Wallet" : "Car key"}</span>
         </div>
         <div className="flex items-end justify-between px-4 pb-4 pt-5">
           <div>
             <p className="text-[24px] font-black leading-none">{car.title}</p>
-            <p className="mt-1.5 text-[13px] opacity-90">Spot {car.spot} · P2, level B</p>
+            <p className="mt-1.5 text-[14px] opacity-90">Spot {car.spot} · P2, level B</p>
           </div>
           <svg viewBox="-24 -42 48 84" className="h-20 w-11 -rotate-12 opacity-95"><CarTop body={car.body} fill="#fff" glass="#3a2418" /></svg>
         </div>
         {validFrom && validUntil && (
-          <div className="flex justify-between border-t border-white/20 px-4 py-2 text-[11px]">
+          <div className="flex justify-between border-t border-white/20 px-4 py-2 text-[12px]">
             <span className="opacity-75">Valid for your whole stay</span>
             <span className="font-semibold">{when(validFrom)} → {when(validUntil)}</span>
           </div>
         )}
-        <div className="flex justify-between bg-black/10 px-4 py-2.5 text-[11px]">
+        <div className="flex justify-between bg-black/10 px-4 py-2.5 text-[12px]">
           <span className="opacity-80">Andrei Ionescu</span>
           <span className="font-mono opacity-80">{reservationId}</span>
         </div>
       </div>
       {!inWallet ? (
         <div className="mt-3">
-          <button onClick={addToWallet} disabled={adding} className="flex w-full items-center justify-center gap-2.5 rounded-xl bg-black py-3 text-[14px] font-semibold text-white ring-1 ring-white/25 transition active:scale-[.98]">
+          <button onClick={addToWallet} disabled={adding} className="flex w-full items-center justify-center gap-2.5 rounded-xl bg-black py-3 text-[15px] font-semibold text-white ring-1 ring-white/25 transition active:scale-[.98]">
             {adding ? <Loader2 size={17} className="animate-spin" /> : <WalletCards size={18} />} {adding ? "Adding…" : "Add to Apple Wallet"}
           </button>
-          <p className="mt-1.5 text-center text-[11px] text-white/45">Lock and unlock as often as you like until you return the car. Works offline.</p>
+          <p className="mt-1.5 text-center text-[12px] text-white/45">Lock and unlock as often as you like until you return the car. Works offline.</p>
         </div>
       ) : (
-        <p className="fade-up mt-3 flex items-center justify-center gap-1.5 text-[12px] font-medium text-emerald-300"><Check size={14} /> Added to Wallet. Double-click the side button near the car.</p>
+        <p className="fade-up mt-3 flex items-center justify-center gap-1.5 text-[13px] font-medium text-emerald-300"><Check size={14} /> Added to Wallet. Double-click the side button near the car.</p>
       )}
       <div className="flex flex-1 flex-col items-center justify-center gap-5 pb-10 text-center">
         <button
@@ -1154,27 +1159,27 @@ export function Key({ car, reservationId, recorded, onWalkAround, validFrom, val
         {unlocked ? (
           <div className="fade-up w-full">
             <p className="text-[20px] font-bold">Unlocked</p>
-            {inWallet && <p className="text-[11.5px] text-white/45">Tap again to lock. Your key works until the car is back.</p>}
+            {inWallet && <p className="text-[12.5px] text-white/45">Tap again to lock. Your key works until the car is back.</p>}
             {recorded || skipped ? (
               <>
-                {recorded && <p className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-emerald-500/15 px-3 py-1 text-[12px] font-semibold text-emerald-300"><ShieldCheck size={13} /> Car condition saved</p>}
-                <p className="mt-2 text-[13px] leading-snug text-white/60">Enjoy the trip. To return, park in any SIXT spot and walk away. We&apos;ll handle the rest.</p>
+                {recorded && <p className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-emerald-500/15 px-3 py-1 text-[13px] font-semibold text-emerald-300"><ShieldCheck size={13} /> Car condition saved</p>}
+                <p className="mt-2 text-[14px] leading-snug text-white/60">Enjoy the trip. To return, park in any SIXT spot and walk away. We&apos;ll handle the rest.</p>
               </>
             ) : (
               <div className="mt-4 rounded-2xl bg-white/[.07] p-4 text-left">
-                <p className="flex items-center gap-2 text-[15px] font-bold"><Video size={17} className="text-sixt" /> Walk around your car?</p>
-                <p className="mt-1 text-[12.5px] leading-snug text-white/60">Film a 20-second circle around it. Any dent or scratch goes on record before you drive, so it&apos;s never charged to you.</p>
+                <p className="flex items-center gap-2 text-[16px] font-bold"><Video size={17} className="text-sixt" /> Walk around your car?</p>
+                <p className="mt-1 text-[13px] leading-snug text-white/60">Film a 20-second circle around it. Any dent or scratch goes on record before you drive, so it&apos;s never charged to you.</p>
                 <div className="mt-3 flex gap-2">
-                  <button onClick={onWalkAround} className="flex-1 rounded-xl bg-sixt py-2.5 text-[13px] font-semibold text-white">Film walk-around</button>
-                  <button onClick={() => setSkipped(true)} className="rounded-xl px-3 py-2.5 text-[13px] text-white/50 hover:text-white">Skip</button>
+                  <button onClick={onWalkAround} className="flex-1 rounded-xl bg-sixt py-2.5 text-[14px] font-semibold text-white">Film walk-around</button>
+                  <button onClick={() => setSkipped(true)} className="rounded-xl px-3 py-2.5 text-[14px] text-white/50 hover:text-white">Skip</button>
                 </div>
               </div>
             )}
           </div>
         ) : (
           <>
-            <p className="flex items-center gap-2 text-[14px] text-white/80"><Smartphone size={16} /> Hold near the door to unlock</p>
-            <p className="flex items-center gap-1 text-[11px] text-white/40"><MapPin size={11} /> {car.spot} is about 40 m ahead on your left</p>
+            <p className="flex items-center gap-2 text-[15px] text-white/80"><Smartphone size={16} /> Hold near the door to unlock</p>
+            <p className="flex items-center gap-1 text-[12px] text-white/40"><MapPin size={11} /> {car.spot} is about 40 m ahead on your left</p>
           </>
         )}
       </div>
@@ -1191,8 +1196,9 @@ const SIDES: { from: number; to: number; label: string }[] = [
   { from: 18, to: 99, label: "Front" },
 ];
 
-export function WalkAround({ car, reservationId, onDone }: { car: LotCar; reservationId: string; onDone: () => void }) {
+export function WalkAround({ car, reservationId, onDone, onPhase }: { car: LotCar; reservationId: string; onDone: () => void; onPhase?: (recording: boolean) => void }) {
   const [phase, setPhase] = useState<"record" | "upload" | "analyze" | "report">("record");
+  useEffect(() => { onPhase?.(phase === "record"); }, [phase, onPhase]);
   const [t, setT] = useState(0);
   const [progress, setProgress] = useState(0);
   const [report, setReport] = useState<ConditionReport | null>(null);
@@ -1225,21 +1231,21 @@ export function WalkAround({ car, reservationId, onDone }: { car: LotCar; reserv
           <video src="/walkaround/car-walkaround.mp4" autoPlay muted playsInline onTimeUpdate={(e) => setT(e.currentTarget.currentTime)} onEnded={finish} className="absolute inset-0 h-full w-full" />
           {showBox && (
             <div className="fade-up absolute rounded-lg border-[3px] border-sixt shadow-[0_0_0_9999px_rgba(0,0,0,.25)]" style={{ left: `${dent.box.x * 100}%`, top: `${dent.box.y * 100}%`, width: `${dent.box.w * 100}%`, height: `${dent.box.h * 100}%` }}>
-              <span className="absolute -top-8 left-0 whitespace-nowrap rounded-md bg-sixt px-2 py-1 text-[12px] font-bold">Dent detected</span>
+              <span className="absolute -top-8 left-0 whitespace-nowrap rounded-md bg-sixt px-2 py-1 text-[13px] font-bold">Dent detected</span>
             </div>
           )}
         </div>
         {/* recording chrome */}
-        <div className="absolute inset-x-0 top-0 flex items-center justify-between bg-gradient-to-b from-black/60 to-transparent px-5 pb-6 pt-2 text-[12px] font-semibold">
+        <div className="absolute inset-x-0 top-0 flex items-center justify-between bg-gradient-to-b from-black/60 to-transparent px-5 pb-6 pt-2 text-[13px] font-semibold">
           <span className="flex items-center gap-1.5 rounded-full bg-red-600 px-2.5 py-1"><span className="h-2 w-2 animate-pulse rounded-full bg-white" /> REC 0:{String(Math.floor(t)).padStart(2, "0")}</span>
           <span className="rounded-full bg-black/50 px-2.5 py-1">{car.title} · {car.spot}</span>
         </div>
         <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/75 to-transparent px-5 pb-8 pt-10">
-          <p className="text-center text-[15px] font-semibold">{showBox ? "Hold still… got it" : `Walk slowly around the car · ${side}`}</p>
+          <p className="text-center text-[16px] font-semibold">{showBox ? "Hold still… got it" : `Walk slowly around the car · ${side}`}</p>
           <div className="mt-3 flex justify-center gap-1.5">
             {["Front", "Driver side", "Rear", "Passenger side"].map((l) => (
-              <span key={l} className={`flex items-center gap-1 rounded-full px-2 py-1 text-[10.5px] font-semibold transition ${seen.has(l) ? "bg-emerald-500 text-white" : "bg-white/15 text-white/70"}`}>
-                {seen.has(l) && <Check size={11} strokeWidth={3} />}{l}
+              <span key={l} title={l} className={`flex items-center gap-1 whitespace-nowrap rounded-full px-2 py-1 text-[12px] font-semibold transition ${seen.has(l) ? "bg-emerald-500 text-white" : "bg-white/15 text-white/70"}`}>
+                {seen.has(l) && <Check size={11} strokeWidth={3} />}{l.replace(" side", "")}
               </span>
             ))}
           </div>
@@ -1255,20 +1261,20 @@ export function WalkAround({ car, reservationId, onDone }: { car: LotCar; reserv
       <div className="flex h-full flex-col items-center justify-center gap-5 bg-paper px-8 text-center text-ink">
         {phase === "upload" ? (
           <>
-            <span className="flex h-16 w-16 items-center justify-center rounded-full bg-sixt/10 text-sixt"><Upload size={28} /></span>
+            <span className="flex h-16 w-16 items-center justify-center rounded-full bg-ink/[.06] text-ink"><Upload size={28} /></span>
             <p className="text-[18px] font-bold">Uploading your video</p>
             <div className="h-2 w-full overflow-hidden rounded-full bg-ink/10"><div className="h-full rounded-full bg-sixt transition-all" style={{ width: `${progress}%` }} /></div>
-            <p className="text-[12px] text-ink/50">22 seconds · {Math.round(4.4 * progress) / 100} of 4.4 MB</p>
+            <p className="text-[13px] text-ink-3">22 seconds · {Math.round(4.4 * progress) / 100} of 4.4 MB</p>
           </>
         ) : (
           <>
-            <span className="flex h-16 w-16 items-center justify-center rounded-full bg-sixt/10 text-sixt"><ScanSearch size={28} className="animate-pulse" /></span>
+            <span className="flex h-16 w-16 items-center justify-center rounded-full bg-ink/[.06] text-ink"><ScanSearch size={28} className="animate-pulse" /></span>
             <p className="text-[18px] font-bold">Checking every panel</p>
-            <div className="w-full space-y-2 text-left text-[13px]">
+            <div className="w-full space-y-2 text-left text-[14px]">
               {["Front", "Driver side", "Rear", "Passenger side"].map((l, i) => (
                 <p key={l} className="fade-up flex items-center justify-between rounded-xl bg-white px-3 py-2 shadow-[0_1px_3px_rgba(0,0,0,.06)]" style={{ animationDelay: `${i * 0.35}s` }}>
                   {l}
-                  {l === "Passenger side" ? <span className="text-[11.5px] font-semibold text-sixt">1 dent</span> : <Check size={15} className="text-emerald-600" />}
+                  {l === "Passenger side" ? <span className="text-[12.5px] font-semibold text-sixt">1 dent</span> : <Check size={15} className="text-emerald-600" />}
                 </p>
               ))}
             </div>
@@ -1279,7 +1285,7 @@ export function WalkAround({ car, reservationId, onDone }: { car: LotCar; reserv
 
   return (
     <Screen className="bg-paper text-ink" footer={<Btn onClick={onDone}>Start driving</Btn>}>
-      <Header title="Dent noted" sub={`${report.car} · spot ${report.spot} · condition saved to your rental`} kicker="Walk-around" />
+      <Header title="Dent noted" sub={`${report.car} · spot ${report.spot} · condition saved to your rental`} />
       <div className="space-y-3 px-5">
         {report.damages.map((d) => (
           <Card key={d.id} className="overflow-hidden p-0">
@@ -1289,22 +1295,22 @@ export function WalkAround({ car, reservationId, onDone }: { car: LotCar; reserv
                 <img src={d.snapshot} alt={`${d.type} on ${d.location}`} className="absolute inset-0 h-full w-full" />
                 <div className="absolute rounded-md border-[3px] border-sixt" style={{ left: `${d.box.x * 100}%`, top: `${d.box.y * 100}%`, width: `${d.box.w * 100}%`, height: `${d.box.h * 100}%` }} />
               </div>
-              <span className="absolute left-3 top-3 rounded-md bg-sixt px-2 py-1 text-[11px] font-bold uppercase text-white">{d.type} · {d.severity}</span>
-              <span className="absolute bottom-3 right-3 rounded-md bg-black/60 px-2 py-1 font-mono text-[11px] text-white">0:{String(d.atSecond).padStart(2, "0")}</span>
+              <span className="absolute left-3 top-3 rounded-md bg-sixt px-2 py-1 text-[12px] font-bold uppercase text-white">{d.type} · {d.severity}</span>
+              <span className="absolute bottom-3 right-3 rounded-md bg-black/60 px-2 py-1 font-mono text-[12px] text-white">0:{String(d.atSecond).padStart(2, "0")}</span>
             </div>
             <div className="p-4">
-              <p className="text-[15px] font-bold">{d.type[0].toUpperCase() + d.type.slice(1)} · {d.location}</p>
-              <p className="mt-1 text-[12.5px] text-ink/55">Saved with a photo and the moment in your video.</p>
+              <p className="text-[16px] font-bold">{d.type[0].toUpperCase() + d.type.slice(1)} · {d.location}</p>
+              <p className="mt-1 text-[13px] text-ink-2">Saved with a photo and the moment in your video.</p>
             </div>
           </Card>
         ))}
-        <div className="flex gap-2.5 rounded-2xl bg-emerald-50 p-3.5 text-[13px] leading-snug text-emerald-900">
+        <div className="flex gap-2.5 rounded-2xl bg-emerald-50 p-3.5 text-[14px] leading-snug text-emerald-900">
           <ShieldCheck size={18} className="mt-0.5 shrink-0 text-emerald-600" /> {report.responsibility}
         </div>
-        <Card className="space-y-2 text-[12.5px]">
-          <div className="flex justify-between"><span className="text-ink/45">Sides covered</span><span className="font-semibold">{report.sidesCovered.length} of 4</span></div>
-          <div className="flex justify-between"><span className="text-ink/45">New damage found</span><span className="font-semibold">{report.damages.length}</span></div>
-          <div className="flex justify-between"><span className="text-ink/45">Report</span><span className="font-mono">{report.reportId}</span></div>
+        <Card className="space-y-2 text-[13px]">
+          <div className="flex justify-between"><span className="text-ink-3">Sides covered</span><span className="font-semibold">{report.sidesCovered.length} of 4</span></div>
+          <div className="flex justify-between"><span className="text-ink-3">New damage found</span><span className="font-semibold">{report.damages.length}</span></div>
+          <div className="flex justify-between"><span className="text-ink-3">Report</span><span className="font-mono">{report.reportId}</span></div>
         </Card>
       </div>
     </Screen>
@@ -1326,29 +1332,29 @@ function PriceSheet({ summary, extra, onClose }: { summary: PreparedBooking["sum
           <p className="text-[18px] font-black uppercase tracking-tight">Price details</p>
           <button onClick={onClose} aria-label="Close" className="rounded-full bg-ink/5 p-1.5 hover:bg-ink/10"><X size={16} /></button>
         </div>
-        <p className="mt-0.5 text-[12px] text-ink/50">{summary.pickup_location} · {fmtDate(summary.pickup_at)} → {fmtDate(summary.return_at)}</p>
+        <p className="mt-0.5 text-[13px] text-ink-3">{summary.pickup_location} · {fmtDate(summary.pickup_at)} → {fmtDate(summary.return_at)}</p>
         <div className="mt-4 space-y-4">
-          {groups.length === 0 && <p className="text-[13px] text-ink/55">SIXT didn&apos;t send a line-by-line breakdown for this booking.</p>}
+          {groups.length === 0 && <p className="text-[14px] text-ink-2">SIXT didn&apos;t send a line-by-line breakdown for this booking.</p>}
           {groups.map((g) => (
             <div key={g.type + g.title}>
-              <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-ink/40">{g.title}</p>
+              <p className="mb-1.5 text-[15px] font-semibold">{g.title}</p>
               {g.lines.map((l, i) => (
-                <div key={i} className="flex justify-between gap-3 py-0.5 text-[13px]"><span className="text-ink/70">{l.description}</span><span className="shrink-0 font-medium tabular-nums">{eur(l.amount)}</span></div>
+                <div key={i} className="flex justify-between gap-3 py-0.5 text-[14px]"><span className="text-ink-2">{l.description}</span><span className="shrink-0 font-medium tabular-nums">{eur(l.amount)}</span></div>
               ))}
             </div>
           ))}
           {extra && extra.amount > 0 && (
             <div>
-              <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-ink/40">At check-in</p>
-              <div className="flex justify-between gap-3 py-0.5 text-[13px]"><span className="text-ink/70">{extra.label}</span><span className="font-medium tabular-nums">{eur(extra.amount)}</span></div>
+              <p className="mb-1.5 text-[15px] font-semibold">At check-in</p>
+              <div className="flex justify-between gap-3 py-0.5 text-[14px]"><span className="text-ink-2">{extra.label}</span><span className="font-medium tabular-nums">{eur(extra.amount)}</span></div>
             </div>
           )}
         </div>
         <div className="mt-4 flex items-baseline justify-between border-t border-ink/10 pt-3">
-          <span className="text-[14px] font-bold">Total</span>
+          <span className="text-[15px] font-bold">Total</span>
           <span className="text-[22px] font-black tabular-nums">{eur(total)}</span>
         </div>
-        <div className="mt-3 space-y-1.5 rounded-2xl bg-paper p-3 text-[12px] text-ink/65">
+        <div className="mt-3 space-y-1.5 rounded-2xl bg-paper p-3 text-[13px] text-ink-2">
           <p className="flex gap-2"><CreditCard size={14} className="mt-0.5 shrink-0" /> Charged at check-in, when you take the car. Nothing is charged when you book.</p>
           <p className="flex gap-2"><Lock size={14} className="mt-0.5 shrink-0" /> Refundable deposit held on your card at check-in, released after return.</p>
           <p className="flex gap-2"><Clock size={14} className="mt-0.5 shrink-0" /> Free cancellation until 24h before pickup.</p>
@@ -1392,20 +1398,20 @@ function PaymentSheet({ b, car, days, onCancel, onPaid }: { b: PreparedBooking; 
               <p className="text-[18px] font-black uppercase tracking-tight">Check in &amp; pay</p>
               <button onClick={onCancel} aria-label="Close" className="rounded-full bg-ink/5 p-1.5 hover:bg-ink/10"><X size={16} /></button>
             </div>
-            <div className="mt-4 space-y-2 text-[13px]">
-              <div className="flex justify-between"><span className="text-ink/55">{car.title} · spot {car.spot}</span><span className="font-medium">{days} days</span></div>
-              <div className="flex justify-between"><span className="text-ink/55">Your rental</span><span className="font-medium tabular-nums">{eur(totalOf(b.summary.total_price))}</span></div>
-              {extra > 0 && <div className="flex justify-between"><span className="text-ink/55">Upgrade on the lot</span><span className="font-medium tabular-nums">{eur(extra)}</span></div>}
-              <div className="flex justify-between border-t border-ink/10 pt-2 text-[15px]"><span className="font-bold">Pay now</span><span className="font-black tabular-nums">{eur(amount)}</span></div>
-              <div className="flex justify-between text-[12px]"><span className="text-ink/55">Deposit (held, not charged)</span><span className="tabular-nums text-ink/70">{eur(deposit)}</span></div>
+            <div className="mt-4 space-y-2 text-[14px]">
+              <div className="flex justify-between"><span className="text-ink-2">{car.title} · spot {car.spot}</span><span className="font-medium">{days} days</span></div>
+              <div className="flex justify-between"><span className="text-ink-2">Your rental</span><span className="font-medium tabular-nums">{eur(totalOf(b.summary.total_price))}</span></div>
+              {extra > 0 && <div className="flex justify-between"><span className="text-ink-2">Upgrade on the lot</span><span className="font-medium tabular-nums">{eur(extra)}</span></div>}
+              <div className="flex justify-between border-t border-ink/10 pt-2 text-[16px]"><span className="font-bold">Pay now</span><span className="font-black tabular-nums">{eur(amount)}</span></div>
+              <div className="flex justify-between text-[13px]"><span className="text-ink-2">Deposit (held, not charged)</span><span className="tabular-nums text-ink-2">{eur(deposit)}</span></div>
             </div>
-            <button onClick={() => setDetails(true)} className="mt-2 flex items-center gap-1 text-[12px] font-semibold text-ink/60 hover:text-ink"><Receipt size={13} /> See price details</button>
+            <button onClick={() => setDetails(true)} className="mt-2 flex items-center gap-1 text-[13px] font-semibold text-ink-2 hover:text-ink"><Receipt size={13} /> See price details</button>
             <div className="mt-4 flex items-center gap-3 rounded-2xl border border-ink/10 p-3">
-              <span className="flex h-9 w-14 items-center justify-center rounded-md bg-gradient-to-br from-[#1a1f71] to-[#2b3a9b] text-[11px] font-black italic text-white">VISA</span>
-              <div className="flex-1"><p className="text-[13px] font-semibold">Visa •••• 4417</p><p className="text-[11px] text-ink/50">From your SIXT ID</p></div>
+              <span className="flex h-9 w-14 items-center justify-center rounded-md bg-gradient-to-br from-[#1a1f71] to-[#2b3a9b] text-[12px] font-black italic text-white">VISA</span>
+              <div className="flex-1"><p className="text-[14px] font-semibold">Visa •••• 4417</p><p className="text-[12px] text-ink-3">From your SIXT ID</p></div>
               <Check size={16} className="text-emerald-600" />
             </div>
-            <button onClick={pay} className="mt-4 flex w-full items-center justify-center gap-2 rounded-2xl bg-black py-4 text-[15px] font-semibold text-white active:scale-[.98]">
+            <button onClick={pay} className="mt-4 flex w-full items-center justify-center gap-2 rounded-2xl bg-black py-4 text-[16px] font-semibold text-white active:scale-[.98]">
               <ScanFace size={18} /> Pay {eur(amount)}
             </button>
           </>
@@ -1416,27 +1422,27 @@ function PaymentSheet({ b, car, days, onCancel, onPaid }: { b: PreparedBooking; 
               <span className="absolute inset-0 animate-ping rounded-3xl border-2 border-sixt/40" />
               <ScanFace size={64} strokeWidth={1.3} className="text-ink" />
             </div>
-            <p className="mt-4 text-[15px] font-semibold">Confirm with Face ID</p>
+            <p className="mt-4 text-[16px] font-semibold">Confirm with Face ID</p>
           </div>
         )}
         {phase === "transfer" && (
           <div className="flex flex-col items-center py-6">
             <div className="flex w-full items-center justify-between px-2">
-              <span className="flex h-12 w-20 items-center justify-center rounded-lg bg-gradient-to-br from-[#1a1f71] to-[#2b3a9b] text-[12px] font-black italic text-white shadow">VISA</span>
+              <span className="flex h-12 w-20 items-center justify-center rounded-lg bg-gradient-to-br from-[#1a1f71] to-[#2b3a9b] text-[13px] font-black italic text-white shadow">VISA</span>
               <div className="relative mx-3 h-1 flex-1 overflow-hidden rounded-full bg-ink/10">
                 <span className="pay-flow absolute inset-y-0 w-1/3 rounded-full bg-sixt" />
               </div>
-              <span className="flex h-12 w-20 items-center justify-center rounded-lg bg-sixt text-[14px] font-black text-white shadow">SIXT</span>
+              <span className="flex h-12 w-20 items-center justify-center rounded-lg bg-sixt text-[15px] font-black text-white shadow">SIXT</span>
             </div>
             <p className="mt-6 text-[34px] font-black tabular-nums">{eur(shown)}</p>
-            <p className="text-[12px] text-ink/50">Paying SIXT from Visa •••• 4417…</p>
+            <p className="text-[13px] text-ink-3">Paying SIXT from Visa •••• 4417…</p>
           </div>
         )}
         {phase === "done" && (
           <div className="flex flex-col items-center py-4 text-center">
             <span className="fade-up flex h-16 w-16 items-center justify-center rounded-full bg-emerald-500 text-white shadow-[0_8px_24px_-6px_rgba(16,185,129,.6)]"><Check size={32} strokeWidth={3} /></span>
             <p className="mt-3 text-[22px] font-black uppercase">Paid {eur(amount)}</p>
-            <p className="mt-1 text-[12.5px] text-ink/55">Visa •••• 4417 · {eur(deposit)} deposit on hold until you return the car</p>
+            <p className="mt-1 text-[13px] text-ink-2">Visa •••• 4417 · {eur(deposit)} deposit on hold until you return the car</p>
             <div className="mt-5 w-full"><Btn onClick={onPaid}>Get my key</Btn></div>
           </div>
         )}

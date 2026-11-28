@@ -533,6 +533,11 @@ export function BookingScreen({ trip: initialTrip, transcript = "", onBooked }: 
   const [trip, setTrip] = useState(initialTrip);
   const [note, setNote] = useState("");
   const [dismissed, setDismissed] = useState<{ upsell?: boolean; day?: boolean }>({});
+  // The two offers come from the first booking and stay on screen; the customer can pick either, both or none,
+  // then we re-book once with everything they picked.
+  const [offers0, setOffers0] = useState<{ baseOfferId: string; baseTrip: Trip; upsell?: PreparedBooking["upsell"]; extraDay?: PreparedBooking["extraDay"] } | null>(null);
+  const [picked, setPicked] = useState({ upsell: false, day: false });
+  const [applied, setApplied] = useState({ upsell: false, day: false });
   const [switching, setSwitching] = useState("");
   const [state, setState] = useState<"edit" | "preparing" | "review" | "confirming" | "error">("edit");
   const [booking, setBooking] = useState<PreparedBooking | null>(null);
@@ -569,34 +574,39 @@ export function BookingScreen({ trip: initialTrip, transcript = "", onBooked }: 
   // The spoken description doubles as the note: "our two kids, 5 and 9" sets up the child seats.
   const fullNote = [transcript, note].filter(Boolean).join("\n");
 
-  async function prepare(options?: PrepareOptions, forTrip: Trip = trip) {
+  async function prepare(options?: PrepareOptions, forTrip: Trip = trip): Promise<boolean> {
     setState("preparing");
     setErr("");
     const r = await fetch("/api/booking/prepare", { method: "POST", body: JSON.stringify({ trip: forTrip, note: fullNote, options }) });
     const d = await r.json();
     setSwitching("");
-    if (!r.ok) { setErr(d.error); setState("error"); return; }
+    if (!r.ok) { setErr(d.error); setState("error"); return false; }
+    if (!options) setOffers0({ baseOfferId: d.offer.offer_id, baseTrip: forTrip, upsell: d.upsell, extraDay: d.extraDay });
     setBooking(d);
     setTrip(forTrip);
     setState("review");
+    return true;
   }
 
-  /** Upsell accepted: re-run the booking on SIXT with the better car, keeping protection and extras. */
-  function takeUpsell() {
-    if (!booking?.upsell) return;
-    setSwitching(`Switching to the ${booking.upsell.offer.title}…`);
-    setDismissed((d) => ({ ...d, upsell: true }));
-    prepare({ offerId: booking.upsell.offer.offer_id, packageId: booking.protection.id, addOns: booking.addOns });
+  const pending = picked.upsell !== applied.upsell || picked.day !== applied.day;
+  const changes = Number(picked.upsell !== applied.upsell) + Number(picked.day !== applied.day);
+
+  /** Re-book once with everything the customer picked: better car and/or one more day. Protection and extras stay. */
+  async function applyPicks() {
+    if (!booking || !offers0) return;
+    const car = picked.upsell && offers0.upsell ? offers0.upsell.offer : null;
+    const day = picked.day && offers0.extraDay ? offers0.extraDay : null;
+    setSwitching(
+      car && day ? `Switching to the ${car.title} and adding a day…`
+      : car ? `Switching to the ${car.title}…`
+      : day ? `Adding a day, back on ${fmtDate(day.newReturnDate)}…`
+      : "Going back to your original choice…",
+    );
+    const nextTrip: Trip = day ? { ...offers0.baseTrip, returnDate: { value: day.newReturnDate, source: { label: "You added a day", kind: "said" } } } : offers0.baseTrip;
+    const ok = await prepare({ offerId: car ? car.offer_id : offers0.baseOfferId, packageId: booking.protection.id, addOns: booking.addOns }, nextTrip);
+    if (ok) setApplied(picked);
   }
 
-  /** Extra day accepted: same car, return one day later, re-priced by SIXT. */
-  function takeExtraDay() {
-    if (!booking?.extraDay) return;
-    setSwitching(`Adding a day, back on ${fmtDate(booking.extraDay.newReturnDate)}…`);
-    setDismissed((d) => ({ ...d, day: true }));
-    const next: Trip = { ...trip, returnDate: { value: booking.extraDay.newReturnDate, source: { label: "You added a day", kind: "said" } } };
-    prepare({ offerId: booking.offer.offer_id, packageId: booking.protection.id, addOns: booking.addOns }, next);
-  }
   async function confirm() {
     if (!booking) return;
     setState("confirming");
@@ -612,6 +622,12 @@ export function BookingScreen({ trip: initialTrip, transcript = "", onBooked }: 
   const footer =
     state === "edit" ? <Btn onClick={() => prepare()}>Set up my rental</Btn>
     : state === "preparing" ? <Btn disabled><Loader2 size={16} className="animate-spin" /> Talking to SIXT…</Btn>
+    : state === "review" && pending ? (
+      <div className="space-y-2">
+        <Btn onClick={applyPicks}>Update my rental · {changes} change{changes > 1 ? "s" : ""}</Btn>
+        <p className="text-center text-[10.5px] leading-snug text-ink/45">We&apos;ll re-check the price with SIXT before you book.</p>
+      </div>
+    )
     : state === "review" ? (
       <div className="space-y-2">
         <Btn onClick={confirm} disabled={updating}>{updating ? <><Loader2 size={16} className="animate-spin" /> Updating price…</> : `Book · ${booking!.summary.total_price}`}</Btn>
@@ -659,8 +675,12 @@ export function BookingScreen({ trip: initialTrip, transcript = "", onBooked }: 
           <Review b={booking} recommendedId={recommended?.id ?? booking.protection.id} updating={updating} error={err} onChange={applyChange}
             tips={state === "review" && (
               <>
-                {booking.upsell && !dismissed.upsell && <SuggestionCard b={booking} onYes={takeUpsell} onNo={() => setDismissed((d) => ({ ...d, upsell: true }))} />}
-                {booking.extraDay && !dismissed.day && <ExtraDayCard b={booking} onYes={takeExtraDay} onNo={() => setDismissed((d) => ({ ...d, day: true }))} />}
+                {offers0?.upsell && !dismissed.upsell && (
+                  <SuggestionCard b={{ ...booking, upsell: offers0.upsell }} selected={picked.upsell} onToggle={() => setPicked((p) => ({ ...p, upsell: !p.upsell }))} onNo={() => setDismissed((d) => ({ ...d, upsell: true }))} />
+                )}
+                {offers0?.extraDay && !dismissed.day && (
+                  <ExtraDayCard b={{ ...booking, extraDay: offers0.extraDay }} selected={picked.day} onToggle={() => setPicked((p) => ({ ...p, day: !p.day }))} onNo={() => setDismissed((d) => ({ ...d, day: true }))} />
+                )}
               </>
             )} />
         )}
@@ -670,7 +690,7 @@ export function BookingScreen({ trip: initialTrip, transcript = "", onBooked }: 
 }
 
 
-function ExtraDayCard({ b, onYes, onNo }: { b: PreparedBooking; onYes: () => void; onNo: () => void }) {
+function ExtraDayCard({ b, selected, onToggle, onNo }: { b: PreparedBooking; selected: boolean; onToggle: () => void; onNo: () => void }) {
   const e = b.extraDay!;
   const oldReturn = new Date(`${e.newReturnDate}T12:00:00Z`);
   oldReturn.setUTCDate(oldReturn.getUTCDate() - 1);
@@ -678,7 +698,7 @@ function ExtraDayCard({ b, onYes, onNo }: { b: PreparedBooking; onYes: () => voi
   const num = (d: Date) => d.toLocaleDateString("en-GB", { day: "numeric", timeZone: "UTC" });
   const next = new Date(`${e.newReturnDate}T12:00:00Z`);
   return (
-    <Card className="fade-up">
+    <Card className={`fade-up transition ${selected ? "ring-2 ring-sixt" : ""}`}>
       <div className="flex gap-3">
         <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-sixt/10 text-sixt"><CalendarPlus size={15} /></span>
         <div className="min-w-0 flex-1">
@@ -707,18 +727,18 @@ function ExtraDayCard({ b, onYes, onNo }: { b: PreparedBooking; onYes: () => voi
         </div>
       </div>
       <div className="mt-3 flex items-center gap-2">
-        <button onClick={onYes} className="rounded-xl bg-sixt px-3.5 py-2 text-[12.5px] font-semibold text-white shadow-[0_4px_14px_-4px_rgba(255,95,0,.6)] hover:bg-sixt-dark">Keep it a day longer</button>
-        <button onClick={onNo} className="rounded-xl px-3 py-2 text-[12.5px] text-ink/50 hover:bg-ink/5">Not needed</button>
+        <PickButton selected={selected} onClick={onToggle} label="Keep it a day longer" selectedLabel="Extra day added" />
+        {!selected && <button onClick={onNo} className="rounded-xl px-3 py-2 text-[12.5px] text-ink/50 hover:bg-ink/5">Not needed</button>}
       </div>
     </Card>
   );
 }
 
 // A personal tip from someone who knows the customer's taste. Not a banner, not a price tag up front.
-function SuggestionCard({ b, onYes, onNo }: { b: PreparedBooking; onYes: () => void; onNo: () => void }) {
+function SuggestionCard({ b, selected, onToggle, onNo }: { b: PreparedBooking; selected: boolean; onToggle: () => void; onNo: () => void }) {
   const u = b.upsell!;
   return (
-    <Card className="fade-up">
+    <Card className={`fade-up transition ${selected ? "ring-2 ring-sixt" : ""}`}>
       <div className="flex gap-3">
         <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-sixt/10 text-sixt"><History size={15} /></span>
         <div className="min-w-0 flex-1">
@@ -734,10 +754,20 @@ function SuggestionCard({ b, onYes, onNo }: { b: PreparedBooking; onYes: () => v
         {u.offer.image && <img onError={(e) => (e.currentTarget.style.display = "none")} src={u.offer.image} alt="" className="h-10 w-20 object-contain" />}
       </div>
       <div className="mt-3 flex items-center gap-2">
-        <button onClick={onYes} className="rounded-xl bg-sixt px-3.5 py-2 text-[12.5px] font-semibold text-white shadow-[0_4px_14px_-4px_rgba(255,95,0,.6)] hover:bg-sixt-dark">Take the {u.offer.title.split(" ").slice(0, 2).join(" ")}</button>
-        <button onClick={onNo} className="rounded-xl px-3 py-2 text-[12.5px] text-ink/50 hover:bg-ink/5">I&apos;m happy with mine</button>
+        <PickButton selected={selected} onClick={onToggle} label={`Take the ${u.offer.title.split(" ").slice(0, 2).join(" ")}`} selectedLabel={`${u.offer.title.split(" ").slice(0, 2).join(" ")} selected`} />
+        {!selected && <button onClick={onNo} className="rounded-xl px-3 py-2 text-[12.5px] text-ink/50 hover:bg-ink/5">I&apos;m happy with mine</button>}
       </div>
     </Card>
+  );
+}
+
+function PickButton({ selected, onClick, label, selectedLabel }: { selected: boolean; onClick: () => void; label: string; selectedLabel: string }) {
+  return selected ? (
+    <button onClick={onClick} className="flex items-center gap-1.5 rounded-xl bg-sixt/10 px-3.5 py-2 text-[12.5px] font-semibold text-sixt-dark ring-1 ring-sixt/40 hover:bg-sixt/15" aria-pressed="true">
+      <Check size={14} strokeWidth={3} /> {selectedLabel} <span className="ml-1 font-normal text-ink/45">· Undo</span>
+    </button>
+  ) : (
+    <button onClick={onClick} className="rounded-xl bg-sixt px-3.5 py-2 text-[12.5px] font-semibold text-white shadow-[0_4px_14px_-4px_rgba(255,95,0,.6)] hover:bg-sixt-dark" aria-pressed="false">{label}</button>
   );
 }
 

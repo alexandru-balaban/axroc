@@ -130,20 +130,25 @@ export default function Landing() {
         </div>
       </nav>
 
-      {/* hero */}
-      <section className="overflow-hidden bg-white pt-16 text-center sm:pt-24">
-        <Reveal>
-          <p className="text-[19px] font-semibold text-sixt sm:text-[21px]">SIXT, reimagined</p>
-          <h1 className="mx-auto mt-3 max-w-4xl px-6 text-[48px] font-semibold leading-[1.05] tracking-[-0.025em] sm:text-[80px]">Just say where<br />you&apos;re going.</h1>
-          <p className="mx-auto mt-6 max-w-2xl px-6 text-[19px] leading-relaxed text-[#6e6e73] sm:text-[23px]">Tell us your trip. We book the right car, you pick it on the lot, and the key is already in your phone.</p>
-          <div className="mt-9"><Cta /></div>
-        </Reveal>
-        <Reveal delay={200} className="mt-14 flex justify-center">
-          <div className="relative h-[700px] w-[340px] overflow-hidden sm:h-[740px] sm:w-[360px]">
-            <iframe src="/demo" title="Live product demo" className="h-[920px] w-[422px] origin-top-left scale-[0.806] sm:scale-[0.853]" style={{ background: "transparent" }} />
-          </div>
-        </Reveal>
-        <p className="pb-16 text-[14px] text-[#86868b]">This phone is the live demo. Go ahead, tap it.</p>
+      {/* hero: copy left, the whole live phone right (fits one screen on a laptop) */}
+      <section className="relative overflow-hidden bg-white">
+        <div className="pointer-events-none absolute right-[-10%] top-1/2 h-[720px] w-[720px] -translate-y-1/2 rounded-full bg-[radial-gradient(closest-side,rgba(255,95,0,.14),rgba(255,95,0,0))]" />
+        <div className="relative mx-auto grid min-h-[calc(100svh-48px)] max-w-6xl items-center gap-12 px-6 py-14 lg:grid-cols-[1.15fr_1fr] lg:py-8">
+          <Reveal className="text-center lg:text-left">
+            <p className="text-[19px] font-semibold text-sixt sm:text-[21px]">SIXT, reimagined</p>
+            <h1 className="mt-3 text-[48px] font-semibold leading-[1.04] tracking-[-0.03em] sm:text-[76px]">Just say where<br />you&apos;re going.</h1>
+            <p className="mx-auto mt-6 max-w-xl text-[19px] leading-relaxed text-[#6e6e73] sm:text-[22px] lg:mx-0">Tell us your trip. We book the right car, you pick it on the lot, and the key is already in your phone.</p>
+            <div className="mt-9 [&>div]:justify-center lg:[&>div]:justify-start"><Cta center={false} /></div>
+          </Reveal>
+          <Reveal delay={200} className="flex flex-col items-center">
+            {/* the demo page centres an 820px phone in the iframe; crop to just the phone and scale it */}
+            <div className="relative overflow-hidden rounded-[40px] shadow-[0_50px_100px_-30px_rgba(0,0,0,.35)]" style={{ width: 390 * 0.74, height: 820 * 0.74 }}>
+              <iframe src="/demo" title="Live product demo" className="absolute left-0 top-0 h-[920px] w-[422px] origin-top-left"
+                style={{ background: "transparent", transform: "scale(0.74) translate(-16px, -50px)" }} />
+            </div>
+            <p className="mt-5 text-[14px] text-[#86868b]">The live demo. Go ahead, tap it.</p>
+          </Reveal>
+        </div>
       </section>
 
       {/* statement */}

@@ -6,7 +6,7 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   title: "SIXT · Your trip, already handled",
-  description: "hackaTUM 2026 SIXT challenge: booking from your inbox, check-in, pick your car, phone key.",
+  description: "Team AXROC, hackaTUM 2026 SIXT challenge: say where you are going, pick your car on the lot, key in your Wallet.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

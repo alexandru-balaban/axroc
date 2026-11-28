@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Mic, Paperclip, FileText, History, KeyRound, Lock, Receipt, CreditCard, CalendarPlus, ShieldCheck, Sparkles, Bot, FlaskConical, ChevronRight, ScanSearch } from "lucide-react";
+import { Mic, Paperclip, FileText, History, KeyRound, Lock, Receipt, CreditCard, CalendarPlus, ShieldCheck, Sparkles, Bot, FlaskConical, ChevronRight, ChevronDown, ScanSearch } from "lucide-react";
 import { Reveal } from "@/components/reveal";
 
 // Apple-style product page: calm type, lots of air, one idea per section.
@@ -149,10 +149,17 @@ export default function Landing() {
             <p className="mt-5 text-[14px] text-[#86868b]">The live demo. Go ahead, tap it.</p>
           </Reveal>
         </div>
+        <a href="#statement" aria-label="Scroll down for details"
+          className="group absolute bottom-5 left-1/2 hidden -translate-x-1/2 flex-col items-center gap-1 text-[12px] font-medium text-[#86868b] transition hover:text-[#1d1d1f] lg:flex">
+          Scroll for details
+          <span className="flex h-9 w-9 items-center justify-center rounded-full border border-black/10 bg-white/80 shadow-sm backdrop-blur motion-safe:animate-[nudge_1.8s_ease-in-out_infinite] group-hover:border-sixt group-hover:text-sixt">
+            <ChevronDown size={18} />
+          </span>
+        </a>
       </section>
 
       {/* statement */}
-      <section className="bg-black py-28 text-center text-white sm:py-36">
+      <section id="statement" className="scroll-mt-12 bg-black py-28 text-center text-white sm:py-36">
         <Reveal>
           <Eyebrow dark>Today</Eyebrow>
           <h2 className="mx-auto mt-3 max-w-5xl px-6 text-[40px] font-semibold leading-[1.08] tracking-[-0.02em] sm:text-[64px]">40 decisions to rent a car.<br /><span className="text-[#86868b]">We made it one sentence.</span></h2>

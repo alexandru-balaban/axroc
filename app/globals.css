@@ -58,3 +58,7 @@ input, textarea { caret-color: #ff5f00; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
 }
+
+/* landing: "scroll for details" arrow */
+@keyframes nudge { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(7px); } }
+html { scroll-behavior: smooth; }

@@ -1,0 +1,120 @@
+import offersFx from "./fixtures/offers.json";
+import addonsFx from "./fixtures/addons.json";
+import protectionFx from "./fixtures/protection.json";
+import type { TraceStep } from "./types";
+
+const URL_ = process.env.SIXT_MCP_URL || "https://hackatum26-mcp-stage.goorange.sixt.com/customer/mcp";
+const MOCK = process.env.SIXT_MCP_MOCK === "1";
+
+let rpcId = 1;
+let lastCall = 0;
+const MIN_GAP_MS = 1100; // stay under 60 requests/min
+
+/** Calls one SIXT MCP tool and returns its structuredContent. Records a trace step. */
+export async function callTool<T = any>(
+  name: string,
+  args: Record<string, unknown>,
+  trace?: TraceStep[],
+  summary?: string,
+): Promise<T> {
+  const t0 = Date.now();
+  try {
+    const result = MOCK ? await mockTool(name, args) : await liveTool(name, args);
+    trace?.push({ tool: name, summary: summary ?? name, ms: Date.now() - t0, ok: true });
+    return result as T;
+  } catch (e) {
+    trace?.push({ tool: name, summary: `${summary ?? name} failed: ${(e as Error).message}`, ms: Date.now() - t0, ok: false });
+    throw e;
+  }
+}
+
+async function liveTool(name: string, args: Record<string, unknown>) {
+  const wait = lastCall + MIN_GAP_MS - Date.now();
+  if (wait > 0) await new Promise((r) => setTimeout(r, wait));
+  lastCall = Date.now();
+  const res = await fetch(URL_, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Accept: "application/json, text/event-stream" },
+    body: JSON.stringify({ jsonrpc: "2.0", id: rpcId++, method: "tools/call", params: { name, arguments: args } }),
+    signal: AbortSignal.timeout(30_000),
+  });
+  const text = await res.text();
+  // Server may answer as plain JSON or as an SSE stream ("data: {...}")
+  const json = JSON.parse(text.startsWith("{") ? text : text.split("\n").filter((l) => l.startsWith("data:")).map((l) => l.slice(5)).join(""));
+  if (json.error) throw new Error(json.error.message);
+  const r = json.result;
+  if (r?.isError) throw new Error(r.content?.[0]?.text ?? "tool error");
+  if (r?.structuredContent) return r.structuredContent;
+  const t = r?.content?.[0]?.text;
+  try { return JSON.parse(t); } catch { return { text: t }; }
+}
+
+// ---------- Mock mode: shapes recorded from the real stage server ----------
+const mockState: Record<string, { offerId: string; addons: { charge_code: string; quantity: number }[]; pkg: string; driver?: any }> = {};
+
+async function mockTool(name: string, args: any): Promise<any> {
+  await new Promise((r) => setTimeout(r, 150));
+  switch (name) {
+    case "SuggestLocations":
+      return { next_step: "SelectLocation", suggestions: [{ location: { location_id: "BRANCH:44694", title: "Venice Airport", type: "airport", is_sixt_branch: true } }] };
+    case "SelectLocation":
+      return { location_selection_id: `sel-${args.location_id}`, title: "Venice Airport", formatted_address: "Viale Galileo Galilei 30, Tessera, 30173, IT", next_step: "GetOffers" };
+    case "GetOffers":
+      return { ...offersFx, offers: offersFx.offers.filter((o) => !args.min_passengers_count || o.passengers_count >= args.min_passengers_count) };
+    case "CreateBooking": {
+      const id = `mock-${Math.random().toString(36).slice(2, 10)}`;
+      mockState[id] = { offerId: args.offer_id, addons: [], pkg: "999999" };
+      const o = offersFx.offers.find((x) => x.offer_id === args.offer_id)!;
+      return { booking_id: id, vehicle: { title: o.title, sub_title: o.subtitle, group_type: o.group_type }, total_price: `${o.price_total.display_amount.value} EUR`, currency: "EUR" };
+    }
+    case "GetMileagePlans":
+      return { mileage_plans: [{ plan_number: "1", title: "Unlimited kilometers", is_selected: true }], auto_selected: true, next_step: "GetProtectionPackages" };
+    case "ConfigureMileagePlan":
+      return { next_step: "GetProtectionPackages" };
+    case "GetProtectionPackages":
+      return { packages: protectionFx, next_step: "ConfigureAddOns" };
+    case "GetAddOns":
+      return { addons: addonsFx, next_step: "ConfigureAddOns" };
+    case "ConfigureAddOns": {
+      const s = mockState[args.booking_id];
+      if (args.packages?.length) s.pkg = args.packages[0];
+      if (args.product_options) s.addons = args.product_options;
+      return { next_step: "GetAddOns" };
+    }
+    case "ConfigureDriver":
+      mockState[args.booking_id].driver = args;
+      return { next_step: "GetBookingSummary" };
+    case "GetBookingSummary": {
+      const s = mockState[args.booking_id];
+      const o = offersFx.offers.find((x) => x.offer_id === s.offerId)!;
+      const days = 5;
+      const extra = s.addons.reduce((sum, a) => {
+        const ad = addonsFx.find((x) => x.charge_code === a.charge_code);
+        const p = parseFloat(ad?.price_label ?? "0");
+        return sum + p * a.quantity * (ad?.price_label.includes("day") ? days : 1);
+      }, 0) + (protectionFx.find((p) => p.id === s.pkg)?.price ?? 0) * days;
+      return {
+        booking_id: args.booking_id,
+        vehicle: { title: o.title, sub_title: o.subtitle, image: o.vehicle_images_v2[0].images[0].medium_url },
+        pickup_at: "2026-12-11 11:00:00", return_at: "2026-12-15 17:30:00",
+        pickup_location: "Venice Airport", return_location: "Venice Airport",
+        add_ons: s.addons, total_price: `${(o.price_total.display_amount.value + extra).toFixed(2)} EUR`, currency: "EUR",
+        payment_plan: "pay on pickup", missing_driver_fields: s.driver ? [] : ["first_name"],
+        terms: [
+          { consent_id: "TEXT_MESSAGE_V2", text: "Yes, I want to receive automated WhatsApp messages about my rental.", required: false, type: "text_message_v2", confirmation: "optional" },
+          { consent_id: "NO_SMS", text: "No, I don't want to receive WhatsApp messages.", required: false, type: "no_text_message", confirmation: "optional" },
+          { consent_id: "DISCLOSURE_CONSENT", text: "I have read and accept the Rental Information, the Terms and Conditions, and the Privacy Policy.", required: false, type: "disclosure", confirmation: "none" },
+        ],
+        next_step: "ConfirmBooking",
+      };
+    }
+    case "ConfirmBooking":
+      return { reservation_id: `9${Math.floor(Math.random() * 1e9)}`, status: "confirmed" };
+    case "GetBooking":
+      return { reservation_id: args.reservation_id, status: "confirmed" };
+    case "CancelBooking":
+      return args.confirmed ? { cancelled: true } : { can_cancel: true, cancellation_cost: { amount: 0, currency: "EUR" } };
+    default:
+      throw new Error(`mock: unknown tool ${name}`);
+  }
+}

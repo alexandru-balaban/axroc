@@ -1,0 +1,94 @@
+export type Source = { label: string; emailId?: string };
+
+export type Field<T> = { value: T; source: Source };
+
+export type Trip = {
+  pickupQuery: Field<string>; // e.g. "Venice Airport"
+  pickupDate: Field<string>; // YYYY-MM-DD
+  pickupTime: Field<string>; // HH:MM (landing + buffer)
+  returnQuery: Field<string>;
+  returnDate: Field<string>;
+  returnTime: Field<string>;
+  adults: Field<number>;
+  children: Field<{ age: number }[]>;
+  bags: Field<number>;
+  destination: Field<string>;
+  flightNumber?: Field<string>;
+  hints: string[]; // free-form facts the AI found (e.g. "mountain roads in December")
+};
+
+export type Driver = {
+  first_name: string;
+  last_name: string;
+  email: string;
+  phone_number: string;
+  date_of_birth: string;
+  street: string;
+  city: string;
+  zip_code: string;
+  country_code: string;
+};
+
+export type Offer = {
+  offer_id: string;
+  offer_matrix_id: string;
+  group_type: string;
+  title: string;
+  subtitle: string;
+  transmission_type: string;
+  passengers_count: number;
+  bags_count: number;
+  price_total: { display_amount: { currency_code: string; value: number } };
+  price_per_day: { display_amount: { currency_code: string; value: number } };
+  is_electric: boolean;
+  image?: string;
+};
+
+export type AddOn = {
+  charge_code: string;
+  title: string;
+  price_label: string;
+  max_quantity: number;
+  is_protection: boolean;
+};
+
+export type AddOnChoice = { charge_code: string; quantity: number; reason: string; title?: string; price_label?: string };
+
+export type TraceStep = { tool: string; summary: string; ms: number; ok: boolean };
+
+export type Term = { consent_id: string; text: string; required: boolean; type: string; confirmation: string };
+
+export type PreparedBooking = {
+  bookingId: string;
+  offer: Offer;
+  offers: Offer[];
+  addOns: AddOnChoice[];
+  protection: { id: string; name: string; reason: string };
+  summary: {
+    total_price: string;
+    pickup_at: string;
+    return_at: string;
+    pickup_location: string;
+    return_location: string;
+    payment_plan: string;
+    terms: Term[];
+    vehicle: { title: string; sub_title: string; image?: string };
+  };
+  trace: TraceStep[];
+};
+
+export type LotCar = {
+  spot: string;
+  title: string;
+  color: string;
+  passengers: number;
+  bags: number;
+  transmission: string;
+  image?: string;
+  fits: boolean;
+  sameClass: boolean;
+  extraPerDay: number; // EUR, 0 if same class or free upgrade
+  tag?: string;
+  why?: string;
+  fuel: number;
+};

@@ -1,0 +1,47 @@
+import type { LotCar, Offer, Trip } from "./types";
+
+// Mocked live lot. In production this would come from SIXT's fleet/telematics data for the branch.
+// We build it from the real offers of the booking so models, images and prices are real.
+
+const COLORS = ["#f2f2f2", "#1c1c1c", "#6b7785", "#2b4a8a", "#b23a2e", "#d9d4c7"];
+const EXTRAS = [
+  { title: "Fiat 500", passengers: 4, bags: 1, transmission: "manual" },
+  { title: "VW Polo", passengers: 5, bags: 2, transmission: "manual" },
+  { title: "Mercedes V-Class", passengers: 8, bags: 6, transmission: "automatic", extra: 38 },
+  { title: "BMW X1 xDrive", passengers: 5, bags: 4, transmission: "automatic", extra: 14 },
+];
+
+export function buildLot(trip: Trip, booked: Offer, offers: Offer[]): { cars: LotCar[]; missing: string } {
+  const people = trip.adults.value + trip.children.value.length;
+  const bookedPerDay = booked.price_per_day.display_amount.value;
+
+  // Same-class cars present today (but NOT the exact model they saw, to show the "or similar" moment)
+  const sameClass = offers.filter((o) => o.group_type === booked.group_type && o.title !== booked.title).slice(0, 2);
+  const others = offers.filter((o) => o.group_type !== booked.group_type).slice(0, 3);
+
+  const fromOffers: Omit<LotCar, "spot" | "color" | "fuel">[] = [
+    ...sameClass.map((o) => ({ title: o.title, passengers: o.passengers_count, bags: o.bags_count, transmission: o.transmission_type, image: o.image, fits: true, sameClass: true, extraPerDay: 0, tag: "Included" })),
+    ...others.map((o) => {
+      const diff = Math.max(0, Math.round(o.price_per_day.display_amount.value - bookedPerDay));
+      return { title: o.title, passengers: o.passengers_count, bags: o.bags_count, transmission: o.transmission_type, image: o.image, fits: o.passengers_count >= people, sameClass: false, extraPerDay: diff, tag: diff ? `+€${diff}/day` : "Included" };
+    }),
+    ...EXTRAS.map((e) => ({ title: e.title, passengers: e.passengers, bags: e.bags, transmission: e.transmission, fits: e.passengers >= people && e.bags >= 2, sameClass: false, extraPerDay: e.extra ?? 0, tag: e.extra ? `+€${e.extra}/day` : "Included" })),
+  ];
+
+  // If nothing in their class is on the lot, the cheapest fitting upgrade is free.
+  if (!sameClass.length) {
+    const up = fromOffers.filter((c) => c.fits).sort((a, b) => a.extraPerDay - b.extraPerDay)[0];
+    if (up) { up.extraPerDay = 0; up.tag = "Free upgrade"; }
+  }
+
+  const spots = ["B11", "B12", "B13", "B14", "B15", "B16", "B17", "B18", "B19", "B20", "B21", "B22"];
+  const order = [3, 0, 7, 1, 10, 5, 8, 2, 11, 4, 6, 9];
+  const cars: LotCar[] = fromOffers.slice(0, 10).map((c, i) => ({
+    ...c,
+    spot: spots[order[i]],
+    color: COLORS[i % COLORS.length],
+    fuel: 70 + ((i * 37) % 31),
+  }));
+  cars.sort((a, b) => a.spot.localeCompare(b.spot));
+  return { cars, missing: booked.title };
+}

@@ -1,8 +1,6 @@
 import { callTool } from "./mcp";
-import { chooseAddOns, recommendProtection } from "./ai";
-import type { AddOn, AddOnChoice, Driver, ExtraDay, Offer, PreparedBooking, PrepareOptions, ProtectionOption, Trip, TraceStep, Upsell } from "./types";
-import { askJson } from "./llm";
-import { historyProfile, PAST_RENTALS } from "./history";
+import { chooseExtras } from "./ai";
+import type { AddOn, AddOnChoice, Driver, ExtraDay, Offer, PreparedBooking, PrepareOptions, ProtectionOption, Trip, TraceStep } from "./types";
 import { buildOfferRequest, missingRequired } from "./offers-request";
 import { ruleSearchOptions } from "./ai";
 import { pickBranch } from "./locations";
@@ -10,7 +8,7 @@ import { pickBranch } from "./locations";
 const LANG = "en";
 
 /** The branch picked on the trip page if it still matches the place, otherwise the best branch by rules. */
-async function selectLocation(trip: Trip, purpose: 1 | 2, note: string, trace: TraceStep[]) {
+async function selectLocation(trip: Trip, purpose: 1 | 2, note: string, trace: TraceStep[], same = false) {
   const query = purpose === 1 ? trip.pickupQuery.value : trip.returnQuery.value;
   const known = purpose === 1 ? trip.pickupBranch : trip.returnBranch;
   const branch = known && known.title === query ? known : (await pickBranch(query, trip, note, { trace, purpose: purpose === 1 ? "pickup" : "return" }))?.branch;
@@ -19,7 +17,8 @@ async function selectLocation(trip: Trip, purpose: 1 | 2, note: string, trace: T
     "SelectLocation",
     { location_id: branch.id, location_purpose: purpose, vehicle_type: 1, language: LANG },
     trace,
-    `Select ${branch.title}`,
+    same ? `Setting ${branch.title} for pickup and return` : `Setting ${branch.title} for ${purpose === 1 ? "pickup" : "return"}`,
+    () => (same ? `${branch.title}, pickup and return` : `${purpose === 1 ? "Pickup" : "Return"}: ${branch.title}`),
   );
   return { id: sel.location_selection_id as string, title: (sel.title ?? branch.title) as string };
 }
@@ -53,84 +52,162 @@ export function pickOffer(offers: Offer[], trip: Trip, search: Record<string, un
   return [...offers].sort((a, b) => score(a) - score(b))[0];
 }
 
-export async function prepareBooking(trip: Trip, note: string, driver: Driver, opts: PrepareOptions = {}): Promise<PreparedBooking> {
-  const trace: TraceStep[] = [];
+const eur = (n: number) => `€${n.toLocaleString("en-US", { minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2 })}`;
+const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? "" : "s"}`;
+const carClass = (g: string) => g.toLowerCase().replace(/_/g, " ");
+
+type Trace = TraceStep[] & { phase: (label: string, keyTools?: string[]) => void };
+
+/**
+ * A trace grouped into a few general steps the customer can follow ("Finding the right car"). Every step pushed after
+ * phase() belongs to that group; decisions (AI, rules) and the listed SIXT tools are its headline results.
+ * With onStep, each step is also reported the moment it's done, so the customer sees the booking happen.
+ */
+function liveTrace(onStep?: (s: TraceStep) => void): Trace {
+  const t = [] as unknown as Trace;
+  let group: string | undefined;
+  let keys: string[] = [];
+  t.phase = (label, keyTools = []) => { group = label; keys = keyTools; };
+  t.push = (...steps: TraceStep[]) => {
+    for (const x of steps) {
+      x.group ??= group;
+      x.key ??= x.kind === "ai" || x.kind === "rule" || keys.includes(x.tool);
+      onStep?.(x);
+    }
+    return Array.prototype.push.apply(t, steps);
+  };
+  return t;
+}
+
+export async function prepareBooking(trip: Trip, note: string, driver: Driver, opts: PrepareOptions = {}, onStep?: (s: TraceStep) => void): Promise<PreparedBooking> {
+  const trace = liveTrace(onStep);
+  trace.phase("Finding available cars", ["SelectLocation", "GetOffers"]);
   const people = trip.adults.value + trip.children.value.length;
   const missing = missingRequired(trip);
   if (missing.length) throw new Error(`Missing ${missing.map((m) => m.label.toLowerCase()).join(", ")}`);
 
-  const pickup = await selectLocation(trip, 1, note, trace);
-  const ret =
-    trip.returnQuery.value.trim().toLowerCase() === trip.pickupQuery.value.trim().toLowerCase()
-      ? pickup
-      : await selectLocation(trip, 2, note, trace);
+  const sameBranch = trip.returnQuery.value.trim().toLowerCase() === trip.pickupQuery.value.trim().toLowerCase();
+  const pickup = await selectLocation(trip, 1, note, trace, sameBranch);
+  const ret = sameBranch ? pickup : await selectLocation(trip, 2, note, trace);
 
   // GetOffers request from docs/get-offers.request.template.json: required fields from the trip, presets kept unless
   // the input changed them, optional filters only where the trip page showed a reason for them.
   const { request: search } = buildOfferRequest(trip, opts.search ?? ruleSearchOptions(trip, note), { pickup: pickup.id, ret: ret.id });
-  const offersRes = await callTool<any>("GetOffers", search, trace, `Find cars for ${people} people`);
+  const days = rentalDays(trip);
+  const offersRes = await callTool<any>("GetOffers", search, trace, `Looking for cars for ${plural(people, "person").replace("persons", "people")} and ${plural(trip.bags.value, "bag")}, ${plural(days, "day")}`,
+    (r: any) => {
+      const list: any[] = r.offers ?? [];
+      if (!list.length) return "No cars available";
+      const from = Math.min(...list.map((o) => o.price_total?.display_amount?.value ?? Infinity));
+      return `${r.total_offers ?? list.length} cars available, from ${eur(from)} in total`;
+    });
   let offers: Offer[] = (offersRes.offers ?? []).map(normalizeOffer);
   if (offersRes.has_more) {
-    // Second page: more choice for the upsell (results come cheapest first)
-    const p2 = await callTool<any>("GetOffers", { ...search, offer_matrix_id: offersRes.offer_matrix_id, page: 2 }, trace, "Look at more cars").catch(() => null);
+    // Second page: more cars for the lot on arrival (results come cheapest first)
+    const p2 = await callTool<any>("GetOffers", { ...search, offer_matrix_id: offersRes.offer_matrix_id, page: 2 }, trace, "Looking at the next page of cars", undefined).catch(() => null);
     offers = [...offers, ...((p2?.offers ?? []) as any[]).map(normalizeOffer)];
   }
   if (!offers.length) throw new Error("No cars available for these dates");
-  const offer = (opts.offerId && offers.find((o) => o.offer_id === opts.offerId)) || pickOffer(offers, trip, search);
-  const days = rentalDays(trip);
+  trace.phase("Finding matching cars", ["CreateBooking"]);
+  const kept = opts.offerId ? offers.find((o) => o.offer_id === opts.offerId) : undefined;
+  const offer = kept || pickOffer(offers, trip, search);
+  trace.push({
+    tool: "rules", kind: "rule", ms: 0, ok: true,
+    summary: kept ? "Keeping the car you chose" : `Choosing the best of ${plural(offers.length, "car")} for your group`,
+    detail: `${offer.title} or similar: ${offer.passengers_count} seats, ${plural(offer.bags_count, "bag")}, ${offer.transmission_type}`,
+  });
 
-  // Upsell 1: a better car, 10-15% more, picked from what this customer rented before
-  const upsell = opts.offerId ? undefined : await pickUpsell(offers, offer, trip);
-
-  // Upsell 2: one more day. Priced with a real search so the number is SIXT's, not ours.
+  // One more day. Priced with a real search so the number is SIXT's, not ours.
   let extraDay = await priceExtraDay(search, offer, trip, days, trace);
 
   const created = await callTool<any>(
     "CreateBooking",
     { offer_matrix_id: offer.offer_matrix_id ?? offersRes.offer_matrix_id, offer_id: offer.offer_id, currency: "EUR", language: LANG },
     trace,
-    `Hold a ${offer.group_type.toLowerCase().replace(/_/g, " ")} (${offer.title} or similar)`,
+    `Holding a ${carClass(offer.group_type)} for you (${offer.title} or similar)`,
+    () => "Held at SIXT, nothing is booked until you confirm",
   );
   const bookingId: string = created.booking_id;
   const base = { booking_id: bookingId, currency: "EUR", language: LANG };
 
-  const mileage = await callTool<any>("GetMileagePlans", base, trace, "Check mileage plans");
-  if (!mileage.auto_selected) {
-    const plans: any[] = mileage.mileage_plans ?? [];
-    const plan = plans.find((p) => /unlimited/i.test(p.title)) ?? plans[0];
-    if (plan) await callTool("ConfigureMileagePlan", { ...base, plan_number: plan.plan_number }, trace, `Choose “${plan.title}”`);
+  const mileageRes = await callTool<any>("GetMileagePlans", base, trace, "Checking how many kilometres are included",
+    (r: any) => {
+      const plans: any[] = r.mileage_plans ?? [];
+      const sel = plans.find((p) => p.is_selected) ?? plans[0];
+      return r.auto_selected || plans.length <= 1 ? `${sel?.title ?? "Plan"} included, nothing to choose` : `${plural(plans.length, "plan")} to choose from`;
+    });
+  const plans: { plan_number: string; title: string }[] = (mileageRes.mileage_plans ?? []).map((p: any) => ({ ...p, plan_number: String(p.plan_number) }));
+  const multiPlan = !mileageRes.auto_selected && plans.length > 1;
+  // Plans have to be set before protection (SIXT's order). With a real choice the AI weighs the kilometres of the trip.
+  let mileage: PreparedBooking["mileage"] = plans.length ? { title: (plans.find((p: any) => p.is_selected) ?? plans[0]).title, reason: "The only plan for this rental." } : undefined;
+  if (multiPlan) {
+    const t0 = Date.now();
+    const d = await chooseExtras(trip, note, { car: offer, days, packages: [], available: [], plans });
+    trace.push({ tool: d.ai ? "AI" : "rules", kind: d.ai ? "ai" : "rule", summary: "Estimating how far you'll drive", detail: `${d.mileage!.title}: ${d.mileage!.reason}`, ms: Date.now() - t0, ok: true });
+    await callTool("ConfigureMileagePlan", { ...base, plan_number: d.mileage!.plan_number }, trace, `Choosing ${d.mileage!.title}`);
+    mileage = { title: d.mileage!.title, reason: d.mileage!.reason };
+  } else if (mileage && /unlimited/i.test(mileage.title)) {
+    mileage.reason = "Drive as far as you like, no extra cost per kilometre.";
   }
 
-  const prot = await callTool<any>("GetProtectionPackages", base, trace, "Load protection options");
+  trace.phase("Checking for insurance and upgrades");
+  const prot = await callTool<any>("GetProtectionPackages", base, trace, "Loading protection packages",
+    (r: any) => {
+      const p: any[] = r.packages ?? [];
+      const prices = p.map((x) => Number(x.price ?? 0));
+      return p.length ? `${plural(p.length, "package")}, ${eur(Math.min(...prices))} to ${eur(Math.max(...prices))} a day` : "No packages";
+    });
   const packages: ProtectionOption[] = (prot.packages ?? []).map((p: any) => ({
     id: String(p.id), name: p.name, price_label: p.price_label, deductible_text: p.deductible_text, features: p.features, stars: p.stars,
   }));
-  const recommended = recommendProtection(trip, prot.packages ?? []);
-  const chosenPkg = opts.packageId ? packages.find((p) => p.id === opts.packageId) : undefined;
-  const protection = chosenPkg ? { id: chosenPkg.id, name: chosenPkg.name, reason: chosenPkg.id === recommended.id ? recommended.reason : `Your choice. ${chosenPkg.deductible_text ?? ""}`.trim() } : recommended;
 
-  const addonsRes = await callTool<any>("GetAddOns", base, trace, "Load extras");
-  const available: AddOn[] = (addonsRes.addons ?? []).map((a: any) => ({ ...a, is_protection: !!a.is_protection }));
-  const addOns = opts.addOns ?? (await chooseAddOns(trip, note, available));
+  const addonsRes = await callTool<any>("GetAddOns", base, trace, "Loading extras", (r: any) => `${plural((r.addons ?? []).length, "extra")} available`);
+  const allAddOns: AddOn[] = (addonsRes.addons ?? []).map((a: any) => ({ ...a, is_protection: !!a.is_protection }));
+  const available = allAddOns.filter((a) => !a.is_protection);
+
+  // Protection, extras: one look at everything SIXT offers against this trip. Re-booking keeps what was decided.
+  let protection: PreparedBooking["protection"];
+  let addOns: AddOnChoice[];
+  const chosenPkg = opts.packageId ? packages.find((p) => p.id === opts.packageId) : undefined;
+  if (chosenPkg && opts.addOns) {
+    protection = { id: chosenPkg.id, name: chosenPkg.name, reason: opts.protectionReason ?? `Your choice. ${chosenPkg.deductible_text ?? ""}`.trim() };
+    addOns = opts.addOns;
+  } else {
+    const t0 = Date.now();
+    const d = await chooseExtras(trip, note, {
+      car: offer, days, available: allAddOns,
+      packages: (prot.packages ?? []).map((p: any) => ({ id: String(p.id), name: p.name, price: Number(p.price ?? 0), price_label: p.price_label, deductible_text: p.deductible_text, features: p.features })),
+    });
+    protection = chosenPkg ? { id: chosenPkg.id, name: chosenPkg.name, reason: opts.protectionReason ?? `Your choice. ${chosenPkg.deductible_text ?? ""}`.trim() } : d.protection;
+    addOns = opts.addOns ?? d.addOns;
+    const needed = addOns.filter((a) => a.source !== "suggested").map((a) => a.title);
+    const suggested = addOns.filter((a) => a.source === "suggested").map((a) => a.title);
+    trace.push({
+      tool: d.ai ? "AI" : "rules", kind: d.ai ? "ai" : "rule", ms: Date.now() - t0, ok: true,
+      summary: "Matching protection and extras to your trip",
+      detail: [protection.name, ...needed, suggested.length && `suggested: ${suggested.join(", ")}`].filter(Boolean).join(", "),
+    });
+  }
 
   await callTool(
     "ConfigureAddOns",
     { ...base, packages: [protection.id], product_options: addOns.map(({ charge_code, quantity }) => ({ charge_code, quantity })) },
     trace,
-    `Add ${protection.name}${addOns.length ? " + " + addOns.map((a) => a.title).join(", ") : ""}`,
+    `Adding ${protection.name}${addOns.length ? " and " + addOns.map((a) => `${a.title}${a.quantity > 1 ? ` ×${a.quantity}` : ""}`).join(", ") : ""}`,
   );
 
   // The extra-day price must include one more day of protection and per-day extras, not just the car
   if (extraDay) {
     const perDay = (label?: string) => (label && /day/.test(label) ? parseFloat(label) || 0 : 0);
     const protPerDay = Number((prot.packages ?? []).find((p: any) => String(p.id) === protection.id)?.price ?? 0);
-    const extrasPerDay = addOns.reduce((sum, a) => sum + perDay(a.price_label ?? available.find((x) => x.charge_code === a.charge_code)?.price_label) * a.quantity, 0);
+    const extrasPerDay = addOns.reduce((sum, a) => sum + perDay(a.price_label ?? allAddOns.find((x) => x.charge_code === a.charge_code)?.price_label) * a.quantity, 0);
     extraDay.extraTotal = Math.round((extraDay.extraTotal + protPerDay + extrasPerDay) * 100) / 100;
   }
 
-  await callTool("ConfigureDriver", { ...base, ...driver }, trace, `Driver: ${driver.first_name} ${driver.last_name}`);
+  trace.phase("Getting the final price", ["GetBookingSummary"]);
+  await callTool("ConfigureDriver", { ...base, ...driver }, trace, `Adding ${driver.first_name} ${driver.last_name} as the driver`, () => "From your SIXT profile");
 
-  const s = await callTool<any>("GetBookingSummary", base, trace, "Get final price and terms");
+  const s = await callTool<any>("GetBookingSummary", base, trace, "Getting the final price and terms", (r: any) => `${r.total_price} in total${r.payment_plan ? `, ${r.payment_plan}` : ""}`);
 
   return {
     bookingId,
@@ -138,10 +215,10 @@ export async function prepareBooking(trip: Trip, note: string, driver: Driver, o
     offers,
     addOns,
     protection,
+    mileage,
     packages,
-    available: available.filter((a) => !a.is_protection),
+    available,
     days,
-    upsell,
     extraDay,
     summary: {
       total_price: s.total_price,
@@ -172,49 +249,15 @@ const addDay = (date: string) => {
 
 const total = (o: Offer) => o.price_total.display_amount.value;
 
-/** Better car for +10-15%: fits the group, at least as much luggage room, ideally the class they keep renting. */
-async function pickUpsell(offers: Offer[], base: Offer, trip: Trip): Promise<Upsell | undefined> {
-  const people = trip.adults.value + trip.children.value.length;
-  const prof = historyProfile();
-  const b = total(base);
-  const better = (o: Offer) =>
-    o.offer_id !== base.offer_id && o.passengers_count >= people && o.bags_count >= base.bags_count &&
-    (o.group_type !== base.group_type || o.bags_count > base.bags_count || o.title !== base.title);
-  const score = (o: Offer) => {
-    const pct = (total(o) - b) / b;
-    return Math.abs(pct - 0.125) * 10 + (o.group_type === prof.favGroup || o.group_type.includes(prof.favGroup) ? 0 : 0.6) + (o.transmission_type === "automatic" ? 0 : 0.4);
-  };
-  const inBand = offers.filter((o) => better(o) && total(o) > b * 1.07 && total(o) <= b * 1.2);
-  const pool = inBand.length ? inBand : offers.filter((o) => better(o) && total(o) > b && total(o) <= b * 1.3);
-  const pick = [...pool].sort((x, y) => score(x) - score(y))[0];
-  if (!pick) return undefined;
-  const extraTotal = Math.round((total(pick) - b) * 100) / 100;
-  const pct = Math.round(((total(pick) - b) / b) * 100);
-
-  const llm = await askJson<{ reason: string }>(
-    `You are a friendly SIXT travel advisor who remembers this customer. Write a short personal tip (max 25 words, second person) about ONE car
-that would suit this trip better. Sound like a friend who knows their taste: mention one thing they liked before and one way it helps on this trip.
-Never use sales words (upgrade, deal, offer, only, save, premium) and don't mention the price. Schema: {"reason":string}`,
-    JSON.stringify({ past: PAST_RENTALS, trip: { destination: trip.destination.value, people, bags: trip.bags.value, hints: trip.hints }, current: { title: base.title, group: base.group_type, bags: base.bags_count, transmission: base.transmission_type }, upgrade: { title: pick.title, group: pick.group_type, bags: pick.bags_count, transmission: pick.transmission_type, extra: `€${extraTotal}` } }),
-  );
-  const favRaw = prof.favGroup.toLowerCase().replace(/_/g, " ");
-  const fav = favRaw === "suv" ? "an SUV" : /^[aeiou]/.test(favRaw) ? `an ${favRaw}` : `a ${favRaw}`;
-  const reason = llm?.reason ?? (
-    pick.group_type === prof.favGroup
-      ? `You went for ${fav} on ${prof.favCount} of your last ${prof.count} trips. The ${pick.title} feels like that, with room for ${pick.bags_count} bags${pick.transmission_type === "automatic" ? " and an automatic for the mountain roads" : ""}.`
-      : `Your last trips were in the ${prof.cars.slice(0, 2).join(" and ")}. The ${pick.title} is closer to what you like: ${pick.bags_count} bags, ${pick.transmission_type}.`
-  );
-  return { offer: pick, extraTotal, pct, reason, basedOn: prof.count };
-}
-
 async function priceExtraDay(search: Record<string, unknown>, offer: Offer, trip: Trip, days: number, trace: TraceStep[]): Promise<ExtraDay | undefined> {
   const newReturnDate = addDay(trip.returnDate.value);
-  const res = await callTool<any>("GetOffers", { ...search, return_date: newReturnDate }, trace, `Price ${days + 1} days instead of ${days}`).catch(() => null);
+  const res = await callTool<any>("GetOffers", { ...search, return_date: newReturnDate }, trace, `Asking SIXT what one more day costs (${days + 1} days instead of ${days})`,
+    (r: any) => (r.offers ?? []).some((o: any) => o.offer_id === offer.offer_id) ? `One more day: the car costs ${eur(Math.round(((r.offers ?? []).find((o: any) => o.offer_id === offer.offer_id).price_total.display_amount.value - total(offer)) * 100) / 100)} more` : "One more day: estimated from the daily rate").catch(() => null);
   let list: Offer[] = (res?.offers ?? []).map(normalizeOffer);
   const find = () => list.find((o) => o.offer_id === offer.offer_id);
   if (!find() && res?.has_more) {
     // Results are cheapest first, 8 per page: a pricier car can be on page 2
-    const p2 = await callTool<any>("GetOffers", { ...search, return_date: newReturnDate, offer_matrix_id: res.offer_matrix_id, page: 2 }, trace, "Price the extra day (page 2)").catch(() => null);
+    const p2 = await callTool<any>("GetOffers", { ...search, return_date: newReturnDate, offer_matrix_id: res.offer_matrix_id, page: 2 }, trace, "Looking for your car on the next page").catch(() => null);
     list = [...list, ...((p2?.offers ?? []) as any[]).map(normalizeOffer)];
   }
   const same = list.find((o) => o.offer_id === offer.offer_id) ?? list.find((o) => o.title === offer.title && o.transmission_type === offer.transmission_type);
@@ -228,10 +271,11 @@ async function priceExtraDay(search: Record<string, unknown>, offer: Offer, trip
 
 /** Customer edits the review: change protection package and/or extras, then re-read price and terms. */
 export async function updateBooking(bookingId: string, packageId: string, addOns: { charge_code: string; quantity: number }[]) {
-  const trace: TraceStep[] = [];
+  const trace = liveTrace();
+  trace.phase("Updating your rental", ["GetBookingSummary"]);
   const base = { booking_id: bookingId, currency: "EUR", language: LANG };
-  await callTool("ConfigureAddOns", { ...base, packages: [packageId], product_options: addOns }, trace, "Apply your changes");
-  const s = await callTool<any>("GetBookingSummary", base, trace, "Get updated price");
+  await callTool("ConfigureAddOns", { ...base, packages: [packageId], product_options: addOns }, trace, "Saving your changes with SIXT");
+  const s = await callTool<any>("GetBookingSummary", base, trace, "Getting the updated price", (r: any) => `${r.total_price} in total`);
   return {
     summary: {
       total_price: s.total_price, pickup_at: s.pickup_at, return_at: s.return_at,
@@ -248,12 +292,14 @@ export async function confirmBooking(bookingId: string, agreedTotal: string, ter
     .filter((t) => t.confirmation !== "none")
     .filter((t) => (t.type === "text_message_v2" ? whatsapp : t.type === "no_text_message" ? !whatsapp : true))
     .map((t) => t.consent_id);
-  const trace: TraceStep[] = [];
+  const trace = liveTrace();
+  trace.phase("Booking it", ["ConfirmBooking"]);
   const res = await callTool<any>(
     "ConfirmBooking",
     { booking_id: bookingId, confirmed: true, agreed_total_price: agreedTotal, consent_ids, currency: "EUR", language: LANG },
     trace,
-    "Confirm reservation",
+    `Booking it for ${agreedTotal}`,
+    () => "Confirmed",
   );
   return { reservationId: findReservationId(res), raw: res, trace };
 }

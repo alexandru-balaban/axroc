@@ -1,5 +1,6 @@
 import { askJson } from "./llm";
-import type { AddOn, AddOnChoice, Trip, LotCar } from "./types";
+import { PAST_RENTALS } from "./history";
+import type { AddOn, AddOnChoice, Offer, Trip, LotCar } from "./types";
 import type { Email } from "./inbox";
 import { TEMPLATE, CAR_GROUPS, cleanChoices, type Choice, type Choices } from "./offers-request";
 
@@ -20,7 +21,7 @@ Schema:
 
 export async function extractTrip(emails: Email[]): Promise<{ trip: Trip; ai: boolean }> {
   const text = emails.map((e) => `--- email id: ${e.id}\nfrom: ${e.from}\nsubject: ${e.subject}\n${e.body}`).join("\n\n");
-  const trip = await askJson<Trip>(TRIP_SYSTEM, text);
+  const trip = await askJson<Trip>(TRIP_SYSTEM, text, { thinking: false });
   if (trip?.pickupQuery?.value && trip.pickupDate?.value) return { trip: normalizeTrip(trip), ai: true };
   return { trip: fallbackTrip(), ai: false };
 }
@@ -74,28 +75,131 @@ function fallbackTrip(): Trip {
 }
 
 // ---------------------------------------------------------------------------
-// 2. Free-text note (+ trip) → add-ons
+// 2. Trip + note → protection package, extras and (when there is a choice) the mileage plan, in one decision
 // ---------------------------------------------------------------------------
-const ADDON_SYSTEM = `You configure extras for a SIXT car rental. Given the trip, the customer's note and the list of available add-ons
-(charge_code, title, max_quantity), choose only the add-ons that the note or the trip clearly calls for. Never upsell.
-Child seats: Baby seat (BS) for 0–4 years, Child seat (CS) roughly 15 months–12 years, Booster (BO) 8–12 years; pick the best single type per child.
-"Additional driver" (AD) only if the note says someone else will drive. Ski rack (SR) only if they bring their own skis.
-Schema: {"addOns":[{"charge_code":string,"quantity":number,"reason":string}]}  reason = one short sentence in plain English.`;
+const EXTRAS_SYSTEM = `You set up one SIXT car rental for the best possible experience on THIS trip, like a travel advisor who knows it well.
+You get the trip, the customer's own words (note), their past rentals, the car, every protection package, every extra and
+(when there is a choice) every mileage plan SIXT offers for this booking. Go through all of them, one by one, against the trip.
 
-export async function chooseAddOns(trip: Trip, note: string, available: AddOn[]): Promise<AddOnChoice[]> {
-  const list = available.filter((a) => !a.is_protection).map((a) => ({ charge_code: a.charge_code, title: a.title, max_quantity: a.max_quantity }));
-  const res = await askJson<{ addOns: AddOnChoice[] }>(
-    ADDON_SYSTEM,
-    JSON.stringify({ trip: { adults: trip.adults.value, children: trip.children.value, destination: trip.destination.value, hints: trip.hints }, note, available: list }),
+1. Needed (source "needed"): everything the note asks for, and what the trip requires:
+   - one seat per child by age: Baby seat (BS) 0–1 years, Child seat (CS) 1–7 years, Booster seat (BO) 8–12 years.
+   - Additional driver (AD) only if the note says someone else will drive (quantity = number of extra drivers).
+   - Cross-border driving (UF) only if a place on the route is in a different country than the pickup branch
+     (e.g. Rome → Innsbruck). Never for places in the same country, however far or close to a border.
+   - Ski rack (SR) only if they bring their own skis or snowboards.
+2. Suggested (source "suggested"): every other extra that makes this particular trip clearly smoother, safer or less stressful.
+   Each one must answer a concrete fact of the trip: its roads, distances, day trips, timing, weather, the people travelling.
+   For example:
+   - an early return or a tight gap before the flight home → Refuelling service (FF), no petrol-station hunt on the way to the airport;
+   - long drives, day trips or unfamiliar roads → GPS and Android Auto / Apple CarPlay (NG);
+   - many motorway kilometres on toll roads → Toll pass (T1);
+   - long drives far from the branch, or late arrivals with kids → Roadside help (BC), if the package doesn't include it.
+   past_rentals shows what this customer chose before: a hint about what they value, never a reason on its own.
+   total_for_rental is the whole cost: the experience comes first, but don't add something whose benefit on this trip is small.
+   Not suggested: generic upgrades without a link to the trip (Comfort features, Diesel engine), Receipt by mail, anything
+   "just in case" or for a fact that only "may" apply. We never push a bigger or pricier car.
+3. Protection: choose the ONE package that makes this trip most worry-free for its real risks (tight city parking and scrapes,
+   gravel and stone chips on mountain roads, small kids and interior spills, long distances and breakdowns). The deductible is what
+   they pay themselves for each damage. Match cover to the risks; don't take the biggest package by habit, nor the cheapest.
+   Single protection extras (is_protection) only for a real risk of the trip that the chosen package doesn't cover.
+4. Mileage: if plans are listed, estimate the kilometres (airport ↔ stay, every day trip, a margin) and pick the plan that lets them
+   drive without counting kilometres.
+
+addOns lists only the extras you add. Never list one just to say it isn't needed.
+reason = one short sentence (max 18 words), second person, naming the trip fact or the customer's words. No sales words
+(deal, only, save, premium, upgrade), no prices.
+Schema: {"protection":{"id":string,"reason":string},"addOns":[{"charge_code":string,"quantity":number,"source":"needed"|"suggested","reason":string}],
+"mileage":{"plan_number":string,"reason":string}}   (mileage only when plans are listed)`;
+
+/** Never suggested on their own: generic, not tied to any trip. The customer can still ask for them, or add them on the review. */
+const NOT_SUGGESTED = new Set(["CM", "DI", "P1"]);
+
+/** "23.79 EUR / day" over 5 days → "€118.95 (5 days)"; one-time prices stay as they are. */
+function forRental(label: string | undefined, days: number, perDay?: number) {
+  const n = perDay ?? parseFloat(label ?? "");
+  if (!Number.isFinite(n)) return undefined;
+  const daily = perDay !== undefined || /day/i.test(label ?? "");
+  return daily ? `€${(Math.round(n * days * 100) / 100).toFixed(2)} (${days} days)` : `€${n.toFixed(2)} once`;
+}
+
+type PackageIn = { id: string; name: string; price?: number; price_label?: string; deductible_text?: string; features?: string[] };
+type PlanIn = { plan_number: string; title: string; [k: string]: unknown };
+export type ExtrasDecision = {
+  protection: { id: string; name: string; reason: string };
+  addOns: AddOnChoice[];
+  mileage?: { plan_number: string; title: string; reason: string };
+  ai: boolean;
+};
+
+export async function chooseExtras(
+  trip: Trip, note: string,
+  ctx: { car: Offer; days: number; packages: PackageIn[]; available: AddOn[]; plans?: PlanIn[] },
+): Promise<ExtrasDecision> {
+  const { car, days, packages, available, plans = [] } = ctx;
+  const res = await askJson<{ protection?: { id: string; reason: string }; addOns?: AddOnChoice[]; mileage?: { plan_number: string; reason: string } }>(
+    EXTRAS_SYSTEM,
+    JSON.stringify({
+      trip: {
+        pickup: `${trip.pickupQuery.value}, ${trip.pickupDate.value} ${trip.pickupTime.value}`,
+        return: `${trip.returnQuery.value}, ${trip.returnDate.value} ${trip.returnTime.value}`,
+        rental_days: days, adults: trip.adults.value, children: trip.children.value, bags: trip.bags.value,
+        destination: trip.destination.value, flight: trip.flightNumber?.value, hints: trip.hints,
+      },
+      note,
+      past_rentals: PAST_RENTALS.map(({ date, place, days, protection, extras }) => ({ date, place, days, protection, extras })),
+      car: { title: car.title, class: car.group_type, transmission: car.transmission_type, electric: car.is_electric },
+      protection_packages: packages.map(({ id, name, price, price_label, deductible_text, features }) => ({ id, name, price: price_label, total_for_rental: forRental(price_label, days, price), deductible: deductible_text, covers: features ?? [] })),
+      extras: available.map(({ charge_code, title, price_label, max_quantity, is_protection }) => ({ charge_code, title, price: price_label, total_for_rental: forRental(price_label, days), max_quantity, is_protection })),
+      ...(plans.length > 1 ? { mileage_plans: plans } : {}),
+    }),
+    { thinking: false },
   );
-  const picked = res?.addOns ?? fallbackAddOns(trip, note);
-  const codes = new Set(list.map((a) => a.charge_code));
-  return picked
-    .filter((p) => codes.has(p.charge_code) && p.quantity > 0)
+
+  const rule = recommendProtection(trip, packages.map((p) => ({ id: p.id, name: p.name, price: p.price ?? 0 })));
+  const pkg = packages.find((p) => p.id === String(res?.protection?.id ?? ""));
+  const protection = pkg && res?.protection?.reason ? { id: pkg.id, name: pkg.name, reason: res.protection.reason } : rule;
+  const covered = new Set((packages.find((p) => p.id === protection.id)?.features ?? []).map((f) => f.toLowerCase()));
+
+  const ruled = fallbackAddOns(trip, note);
+  let picked = Array.isArray(res?.addOns) ? res!.addOns : ruled;
+  // What the note plainly asks for ("my wife drives too", "we bring our skis") is never left to the model's mood.
+  for (const r of ruled) if (!picked.some((p) => p?.charge_code === r.charge_code)) picked = [...picked, r];
+  // Seats are safety, not taste: one per child by age, whatever the model wrote. Its sentence is kept when it named the same seat.
+  const seat = (age: number) => (age <= 1 ? "BS" : age >= 8 ? "BO" : "CS");
+  const kids = trip.children.value;
+  if (kids.length) {
+    const want: Record<string, number[]> = {};
+    for (const k of kids) (want[seat(k.age)] ??= []).push(k.age);
+    const said = (code: string) => picked.find((p) => p?.charge_code === code)?.reason;
+    const seats = Object.entries(want).map(([code, ages]) => ({
+      charge_code: code, quantity: ages.length, source: "needed" as const,
+      reason: said(code) ?? `For your ${ages.map((x) => `${x}-year-old`).join(" and ")}.`,
+    }));
+    picked = [...seats, ...picked.filter((p) => !["BS", "CS", "BO"].includes(p?.charge_code))];
+  }
+  const seen = new Set<string>();
+  let suggested = 0;
+  const addOns = picked
+    .filter((p) => {
+      const a = available.find((x) => x.charge_code === p?.charge_code);
+      if (!a || !(p.quantity > 0) || seen.has(a.charge_code)) return false;
+      if (/\b(isn'?t|not|no|never)\b[^.]{0,20}\b(needed|necessary|required|need)\b/i.test(p.reason ?? "")) return false; // listed only to rule it out
+      if (a.is_protection && covered.has(a.title.toLowerCase())) return false; // the package already covers it
+      if (p.source === "suggested" && (NOT_SUGGESTED.has(a.charge_code) || ++suggested > 5)) return false;
+      seen.add(a.charge_code);
+      return true;
+    })
     .map((p) => {
       const a = available.find((x) => x.charge_code === p.charge_code)!;
-      return { ...p, quantity: Math.min(p.quantity, a.max_quantity), title: a.title, price_label: a.price_label };
+      return { charge_code: a.charge_code, quantity: Math.min(p.quantity, a.max_quantity), reason: p.reason || "For your trip.", title: a.title, price_label: a.price_label, source: p.source === "suggested" ? "suggested" as const : "needed" as const };
     });
+
+  let mileage: ExtrasDecision["mileage"];
+  if (plans.length > 1) {
+    const plan = plans.find((p) => String(p.plan_number) === String(res?.mileage?.plan_number)) ?? plans.find((p) => /unlimited/i.test(p.title)) ?? plans[0];
+    mileage = { plan_number: String(plan.plan_number), title: plan.title, reason: (plan.plan_number === res?.mileage?.plan_number && res?.mileage?.reason) || "No limit to think about on this trip." };
+  }
+  return { protection, addOns, mileage, ai: !!res };
 }
 
 function fallbackAddOns(trip: Trip, note: string): AddOnChoice[] {
@@ -105,14 +209,14 @@ function fallbackAddOns(trip: Trip, note: string): AddOnChoice[] {
   if (kids.length || /child|kid|baby|daughter|son|toddler|seat/.test(n)) {
     const ages = kids.length ? kids.map((k) => k.age) : [Number(n.match(/(\d+)[- ]?(year|yo|y\/o)/)?.[1] ?? 5)];
     for (const age of ages) {
-      const code = age <= 4 ? "BS" : age >= 8 ? "BO" : "CS";
-      out.push({ charge_code: code, quantity: 1, reason: `For your ${age}-year-old.` });
+      const code = age <= 1 ? "BS" : age >= 8 ? "BO" : "CS";
+      out.push({ charge_code: code, quantity: 1, reason: `For your ${age}-year-old.`, source: "needed" });
     }
   }
-  if (/ski|snowboard/.test(n) && /(own|bring|our)/.test(n)) out.push({ charge_code: "SR", quantity: 1, reason: "You're bringing your own skis." });
-  if (/(also|wife|husband|partner|friend|she|he).*(driv)/.test(n) || /second driver|another driver/.test(n)) out.push({ charge_code: "AD", quantity: 1, reason: "Someone else will drive too." });
-  if (/gps|navi|carplay/.test(n)) out.push({ charge_code: "NG", quantity: 1, reason: "You asked for navigation." });
-  if (/austria|switzerland|slovenia|croatia|france|cross/.test(n)) out.push({ charge_code: "UF", quantity: 1, reason: "You're crossing a border." });
+  if (/ski|snowboard/.test(n) && /(own|bring|our)/.test(n)) out.push({ charge_code: "SR", quantity: 1, reason: "You're bringing your own skis.", source: "needed" });
+  if (/(also|wife|husband|partner|friend|she|he).*(driv)/.test(n) || /second driver|another driver/.test(n)) out.push({ charge_code: "AD", quantity: 1, reason: "Someone else will drive too.", source: "needed" });
+  if (/gps|navi|carplay/.test(n)) out.push({ charge_code: "NG", quantity: 1, reason: "You asked for navigation.", source: "needed" });
+  if (/austria|switzerland|slovenia|croatia|france|cross/.test(n)) out.push({ charge_code: "UF", quantity: 1, reason: "You're crossing a border.", source: "needed" });
   return out;
 }
 
@@ -135,14 +239,33 @@ export function recommendProtection(trip: Trip, packages: { id: string; name: st
 // ---------------------------------------------------------------------------
 // 4. Why each car in the lot fits this group
 // ---------------------------------------------------------------------------
-export async function explainFits(trip: Trip, cars: LotCar[]): Promise<LotCar[]> {
+export async function explainFits(
+  trip: Trip, cars: LotCar[],
+  booking: { booked?: Offer; search?: Choices; addOns?: AddOnChoice[]; protection?: { name: string } } = {},
+): Promise<LotCar[]> {
   const people = trip.adults.value + trip.children.value.length;
+  const decided = {
+    booked_car: booking.booked && { title: booking.booked.title, class: booking.booked.group_type, passengers: booking.booked.passengers_count, bags: booking.booked.bags_count, transmission: booking.booked.transmission_type },
+    search_choices: Object.fromEntries(Object.entries(booking.search ?? {}).map(([k, c]) => [k, { value: c?.value, reason: c?.reason }])),
+    booked_extras: (booking.addOns ?? []).map((a) => ({ title: a.title ?? a.charge_code, quantity: a.quantity })),
+    protection: booking.protection?.name,
+  };
   const res = await askJson<{ reasons: Record<string, string> }>(
-    `You help a family pick a rental car on the lot. For each car spot, write one short, concrete sentence (max 20 words) about how it fits THIS trip:
-people, bags, child seat, destination and road conditions. Be honest about downsides. Schema: {"reasons":{"<spot>":string}}`,
-    JSON.stringify({ trip: { people, children: trip.children.value, bags: trip.bags.value, destination: trip.destination.value, hints: trip.hints }, cars: cars.filter((c) => c.fits).map(({ spot, title, passengers, bags, transmission }) => ({ spot, title, passengers, bags, transmission })) }),
+    `You help a family pick a rental car on the lot. They already booked a car; the other cars are close alternatives in the same spirit.
+For each car spot, write one short, concrete sentence (max 20 words) about how it fits THIS trip compared with the booked car:
+people, bags, child seat, destination and road conditions. The booked extras and protection come with whichever car they take,
+so never suggest other extras and never contradict what was decided (gearbox, class, electric). Be honest about downsides.
+Schema: {"reasons":{"<spot>":string}}`,
+    JSON.stringify({
+      trip: { people, children: trip.children.value, bags: trip.bags.value, destination: trip.destination.value, hints: trip.hints },
+      decided,
+      cars: cars.filter((c) => c.fits).map(({ spot, title, passengers, bags, transmission, booked }) => ({ spot, title, passengers, bags, transmission, booked: !!booked })),
+    }),
+    { thinking: false },
   );
-  return cars.map((c) => ({ ...c, why: res?.reasons?.[c.spot] ?? c.why ?? ruleWhy(c, trip) }));
+  // Without thinking the model sometimes writes a spot as " B14": match keys trimmed, or that car loses its sentence.
+  const reasons = Object.fromEntries(Object.entries(res?.reasons ?? {}).map(([k, v]) => [k.trim(), v]));
+  return cars.map((c) => ({ ...c, why: c.fits ? reasons[c.spot] ?? c.why ?? ruleWhy(c, trip) : undefined }));
 }
 
 function ruleWhy(c: LotCar, trip: Trip) {
@@ -186,6 +309,7 @@ export async function chooseSearchOptions(trip: Trip, input: string): Promise<{ 
       trip: { pickup: trip.pickupQuery.value, dates: [trip.pickupDate.value, trip.returnDate.value], adults: trip.adults.value, children: trip.children.value, bags: trip.bags.value, destination: trip.destination.value, hints: trip.hints },
       customer_input: input.slice(0, 6000),
     }),
+    { thinking: false },
   );
   // The SIXT ID age is applied by buildOfferRequest before these choices; a driver_age here comes from the input and replaces it.
   if (!res) return { choices: ruleSearchOptions(trip, input), ai: false };

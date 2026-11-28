@@ -56,9 +56,19 @@ export type AddOn = {
   is_protection: boolean;
 };
 
-export type AddOnChoice = { charge_code: string; quantity: number; reason: string; title?: string; price_label?: string };
+/** source: "needed" = the customer asked for it or the trip requires it (a seat per child, a border crossing),
+ *  "suggested" = optional, we think it makes this particular trip better. */
+export type AddOnChoice = { charge_code: string; quantity: number; reason: string; title?: string; price_label?: string; source?: "needed" | "suggested" };
 
-export type TraceStep = { tool: string; summary: string; ms: number; ok: boolean };
+/** One step the customer can read: what we did (summary) and what came back (detail).
+ *  kind: "sixt" = a SIXT MCP call, "ai" = a decision by the language model, "rule" = a decision by our own rules. */
+export type TraceStep = {
+  tool: string; summary: string; detail?: string; ms: number; ok: boolean; kind?: "sixt" | "ai" | "rule";
+  /** The general step this belongs to ("Finding the right car"); the UI shows one row per group. */
+  group?: string;
+  /** Its detail is part of the group's one-line result. */
+  key?: boolean;
+};
 
 export type Term = { consent_id: string; text: string; required: boolean; type: string; confirmation: string };
 
@@ -68,10 +78,10 @@ export type PreparedBooking = {
   offers: Offer[];
   addOns: AddOnChoice[];
   protection: { id: string; name: string; reason: string };
+  mileage?: { title: string; reason: string };
   packages: ProtectionOption[];
   available: AddOn[];
   days: number;
-  upsell?: Upsell;
   extraDay?: ExtraDay;
   summary: {
     total_price: string;
@@ -109,8 +119,7 @@ export type Body = "compact" | "sedan" | "wagon" | "suv" | "van";
 
 export type ProtectionOption = { id: string; name: string; price_label: string; deductible_text?: string; features?: string[]; stars?: number };
 
-export type Upsell = { offer: Offer; extraTotal: number; pct: number; reason: string; basedOn: number };
 export type ExtraDay = { days: number; newReturnDate: string; extraTotal: number; estimated?: boolean };
-export type PrepareOptions = { offerId?: string; packageId?: string; addOns?: AddOnChoice[]; search?: import("./offers-request").Choices };
+export type PrepareOptions = { offerId?: string; packageId?: string; protectionReason?: string; addOns?: AddOnChoice[]; search?: import("./offers-request").Choices };
 
 export type PriceGroup = { type: string; title: string; lines: { description: string; amount: number; currency: string }[] };

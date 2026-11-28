@@ -102,12 +102,12 @@ function KeyVisual() {
 const CHAPTERS = [
   { id: "talk", eyebrow: "Book", title: <>Talk.<br />Don&apos;t type.</>, text: "Tell us about your trip the way you'd tell a friend. Add a ticket or a booking confirmation if you like. Airport, dates, people, bags and child seats are filled in for you, and every guess is marked so you can fix it in one tap.", visual: <TalkVisual />, bg: "bg-[#f5f5f7]" },
   { id: "suggest", eyebrow: "Suggestions", title: <>Thoughtful.<br />Never pushy.</>, text: "We reserve the size that fits your group. If you usually drive something you'd like better, or an extra day would make the trip easier, we mention it once, quietly, with the reason and the real price.", visual: <SuggestVisual />, bg: "bg-white" },
-  { id: "lot", eyebrow: "Pick up", title: <>Rent the car.<br />Not the category.</>, text: "No more “or similar”. 24 hours before pickup you check in like on a flight, and on the lot you see the real cars in their real spots, filtered to the ones that fit. Pick the one you like.", visual: <LotVisual />, bg: "bg-[#f5f5f7]" },
+  { id: "lot", eyebrow: "Pick up", title: <>Rent the car.<br />Not the category.</>, text: "No more “or similar”. 24 hours before pickup, you see the real cars in their real spots, filtered to the ones that fit. Pick the one you like.", visual: <LotVisual />, bg: "bg-[#f5f5f7]" },
 ];
 
 const EXTRAS = [
   { icon: Receipt, title: "Every euro, up front", text: "Price details before you book. No surprises at the desk." },
-  { icon: CreditCard, title: "Pay at check-in", text: "Nothing charged when you book. Free cancellation until 24h before." },
+  { icon: CreditCard, title: "Pay when you book", text: "One tap with your saved card. Free cancellation until 24h before." },
   { icon: CalendarPlus, title: "One more day?", text: "Extend with one tap, priced for the whole day, everything included." },
   { icon: ShieldCheck, title: "Protection that fits", text: "One recommendation for your roads, with the reason, not a quiz." },
 ];

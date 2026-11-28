@@ -18,20 +18,24 @@ let rpcId = 1;
 let lastCall = 0;
 const MIN_GAP_MS = 1100; // stay under 60 requests/min
 
-/** Calls one SIXT MCP tool and returns its structuredContent. Records a trace step. */
+/** Calls one SIXT MCP tool and returns its structuredContent. Records a trace step; `detail` turns the answer into a
+ *  short line for the customer ("12 cars, from €212"). */
 export async function callTool<T = any>(
   name: string,
   args: Record<string, unknown>,
   trace?: TraceStep[],
   summary?: string,
+  detail?: (result: T) => string | undefined,
 ): Promise<T> {
   const t0 = Date.now();
   try {
-    const result = MOCK ? await mockTool(name, args) : await liveTool(name, args);
-    trace?.push({ tool: name, summary: summary ?? name, ms: Date.now() - t0, ok: true });
-    return result as T;
+    const result = (MOCK ? await mockTool(name, args) : await liveTool(name, args)) as T;
+    let d: string | undefined;
+    try { d = detail?.(result); } catch { d = undefined; }
+    trace?.push({ tool: name, kind: "sixt", summary: summary ?? name, detail: d, ms: Date.now() - t0, ok: true });
+    return result;
   } catch (e) {
-    trace?.push({ tool: name, summary: `${summary ?? name} failed: ${(e as Error).message}`, ms: Date.now() - t0, ok: false });
+    trace?.push({ tool: name, kind: "sixt", summary: summary ?? name, detail: `Didn't work: ${(e as Error).message}`, ms: Date.now() - t0, ok: false });
     throw e;
   }
 }

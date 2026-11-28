@@ -1,9 +1,9 @@
 "use client";
 import { useEffect, useRef, type ReactNode } from "react";
-import { Mail, Mic, Sparkles, Signal, Wifi, BatteryFull, Paperclip } from "lucide-react";
+import { Mail, Mic, Sparkles, Signal, Wifi, BatteryFull, Paperclip, ChevronLeft } from "lucide-react";
 import type { Source } from "@/lib/types";
 
-export function Phone({ children, dark, onSkip, skipLabel }: { children: ReactNode; dark?: boolean; onSkip?: () => void; skipLabel?: string }) {
+export function Phone({ children, dark, onSkip, skipLabel, onBack }: { children: ReactNode; dark?: boolean; onSkip?: () => void; skipLabel?: string; onBack?: () => void }) {
   // Embedded in the landing page hero: let the dark hero show through.
   useEffect(() => {
     if (window.self !== window.top) document.body.style.background = "transparent";
@@ -18,6 +18,13 @@ export function Phone({ children, dark, onSkip, skipLabel }: { children: ReactNo
             <span className="absolute left-1/2 top-2.5 h-[30px] w-[108px] -translate-x-1/2 rounded-full bg-black" />
             <span className="flex items-center gap-1.5"><Signal size={14} /><Wifi size={14} /><BatteryFull size={18} /></span>
           </div>
+          {onBack && (
+            <div className="relative z-20 flex h-8 shrink-0 items-center px-3">
+              <button onClick={onBack} className={`flex items-center gap-0.5 rounded-full py-1 pl-1 pr-2.5 text-[15px] font-medium transition ${dark ? "text-white/80 hover:bg-white/10 hover:text-white" : "text-ink-2 hover:bg-ink/5 hover:text-ink"}`}>
+                <ChevronLeft size={20} /> Back
+              </button>
+            </div>
+          )}
           <div className="relative min-h-0 flex-1">{children}</div>
           <div className={`pointer-events-none absolute bottom-2 left-1/2 h-[5px] w-32 -translate-x-1/2 rounded-full ${dark ? "bg-white/70" : "bg-ink/80"}`} />
         </div>

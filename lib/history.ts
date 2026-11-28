@@ -18,7 +18,7 @@ export const PAST_RENTALS: PastRental[] = [
   { date: "2025-10", place: "Munich Airport", car: "BMW 3 Series Touring", group: "STATION_WAGON", days: 3, perDay: 52, protection: "Smart Protection", extras: [] },
 ];
 
-/** What the history says about this customer, in a form the upsell logic and the LLM can use. */
+/** What the history says about this customer (favourite class, usual budget). Not used for upselling cars. */
 export function historyProfile(h: PastRental[] = PAST_RENTALS) {
   const groups = h.reduce<Record<string, number>>((m, r) => ({ ...m, [r.group]: (m[r.group] ?? 0) + 1 }), {});
   const favGroup = Object.entries(groups).sort((a, b) => b[1] - a[1])[0]?.[0] ?? "";

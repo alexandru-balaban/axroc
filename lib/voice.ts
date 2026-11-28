@@ -169,7 +169,7 @@ export async function tripFromSpeech(transcript: string, today = new Date().toIS
   const user: string | UserPart[] = parts.length
     ? [{ type: "text", text: `What the customer said: ${transcript ? `“${transcript}”` : "(nothing, only files attached)"}` }, ...parts]
     : transcript;
-  const llm = await askJson<Trip>(SYSTEM(today), user);
+  const llm = await askJson<Trip>(SYSTEM(today), user, { thinking: false });
   if (llm && typeof llm === "object" && "pickupQuery" in llm) {
     const trip = normalizeTrip(llm, rule);
     // keep kinds if the LLM forgot them

@@ -1,14 +1,14 @@
 "use client";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import {
   Plane, Home, Ticket, Mail, EyeOff, Check, Loader2, Sparkles, Users, Briefcase, MapPin, Baby, Shield, Fuel, Lock, LockOpen,
-  Smartphone, Clock, CircleAlert, UserRound, Info, ChevronDown, ChevronRight, Gauge, Navigation, UserPlus, Pin,
-  Mic, Keyboard, Square, Pencil, CalendarPlus, History, Video, ShieldCheck, ScanSearch, Upload, WalletCards, Receipt, X, CreditCard, ScanFace, Paperclip, FileText, Image as ImageIcon,
+  Smartphone, Clock, CircleAlert, UserRound, Info, ChevronDown, ChevronRight, Gauge, Navigation, UserPlus,
+  Mic, Keyboard, Square, Pencil, CalendarPlus, Video, ShieldCheck, ScanSearch, Upload, WalletCards, Receipt, X, CreditCard, ScanFace, Paperclip, FileText, Image as ImageIcon,
 } from "lucide-react";
 import { Header, Btn, SourceChip, Card, Screen, GoogleG, fmtDate } from "./ui";
 import { CarTop } from "./car";
 import { LotMap } from "./lotmap";
-import type { Trip, PreparedBooking, LotCar, AddOnChoice, PrepareOptions, Body } from "@/lib/types";
+import type { Trip, PreparedBooking, LotCar, AddOnChoice, PrepareOptions, Body, TraceStep } from "@/lib/types";
 import { EXAMPLE_TRANSCRIPT } from "@/lib/voice-example";
 import { DEMO_DAMAGES, type ConditionReport } from "@/lib/condition";
 import type { ClassifiedEmail } from "@/lib/vacation-filter";
@@ -525,8 +525,8 @@ export function TripConfirm({ trip: initial, transcript, files, choices, onDone 
   const facts = tripFacts(t);
   const toCheck = facts.filter((f) => f.check);
   return (
-    <Screen footer={editing ? <Btn variant="dark" onClick={save}>Save changes</Btn> : <Btn onClick={() => onDone(t, note.trim())} disabled={missing.length > 0}>{missing.length ? `Fill in ${missing.length} missing field${missing.length > 1 ? "s" : ""}` : "Looks right"}</Btn>}>
-      <Header title="Here's your trip" sub={missing.length ? `${missing.length} thing${missing.length > 1 ? "s" : ""} needed before we can look for cars.` : toCheck.length ? `We estimated ${toCheck.length} thing${toCheck.length > 1 ? "s" : ""}. Have a quick look.` : facts.some((f) => f.source.kind === "email" || f.source.emailId) ? "Everything came from your travel emails." : facts.some((f) => f.source.kind === "file") ? "Everything came from what you said and attached." : "Everything came from what you said."} step={1} />
+    <Screen footer={editing ? <Btn variant="dark" onClick={save}>Save changes</Btn> : <Btn onClick={() => onDone(t, note.trim())} disabled={missing.length > 0}>{missing.length ? `Fill in ${missing.length} missing field${missing.length > 1 ? "s" : ""}` : "Looks good"}</Btn>}>
+      <Header title="Here's your trip" sub={missing.length ? `${missing.length} thing${missing.length > 1 ? "s" : ""} needed before we can look for cars.` : toCheck.length ? undefined : facts.some((f) => f.source.kind === "email" || f.source.emailId) ? "Everything came from your travel emails." : facts.some((f) => f.source.kind === "file") ? "Everything came from what you said and attached." : "Everything came from what you said."} step={1} />
       <div className="space-y-3 px-5">
         {!editing && missing.length > 0 && (
           <Card className="space-y-3 border border-red-200 text-[14px]">
@@ -616,43 +616,51 @@ function tripFacts(t: Trip): Fact[] {
   return raw.filter((f): f is Omit<Fact, "check"> => !!f).map((f) => ({ ...f, check: f.source.kind === "assumed" && !sameAsPickup(f.source.label) && f.label !== "Going to" }));
 }
 
-/** The trip at a glance: where and when in big type, the rest on one line, estimates to check, sources on demand. */
+/** The trip at a glance: one short row per fact, estimates marked, where each came from on demand. */
 function TripSummary({ t, facts, toCheck, transcript, files, onEdit }: { t: Trip; facts: Fact[]; toCheck: Fact[]; transcript: string; files?: AttachInfo; onEdit: () => void }) {
   const [why, setWhy] = useState(false);
-  const days = !isMissing(t.pickupDate) && !isMissing(t.returnDate) ? daysBetween(t.pickupDate.value, t.returnDate.value) : 0;
-  const time = (f: Trip["pickupTime"]) => (f.source.kind === "assumed" || isMissing(f) ? "" : `, ${f.value}`);
+  const day = (d: string) => {
+    const x = new Date(`${d}T12:00:00`);
+    return `${x.toLocaleDateString("en-GB", { weekday: "short" })} ${String(x.getDate()).padStart(2, "0")}. ${x.toLocaleDateString("en-GB", { month: "long" })}`;
+  };
+  // date on one line, the time (when we know it) on the next
+  const when = (d: string, f: Trip["pickupTime"]) => (f.source.kind === "assumed" || isMissing(f) ? day(d) : <>{day(d)},<br />{f.value}</>);
   const sameReturn = !isMissing(t.returnQuery) && t.returnQuery.value === t.pickupQuery.value;
   const people = t.adults.value + t.children.value.length;
-  const kids = t.children.value.map((c) => c.age).join(" and ");
-  const dest = t.destination.source.kind === "assumed" || t.destination.source.kind === "missing" ? "" : t.destination.value;
+  const kids = t.children.value.length;
+  // estimated values get a small marker; the reason stays under "How we got this"
+  const est = (...labels: string[]) => toCheck.some((f) => labels.includes(f.label));
+  const needed = <span className="text-red-700">needed</span>;
+  const rows: [string, React.ReactNode, boolean][] = [
+    ["Pickup date", isMissing(t.pickupDate) ? needed : when(t.pickupDate.value, t.pickupTime), est("Pickup date", "Pickup time")],
+    ["Return date", isMissing(t.returnDate) ? needed : when(t.returnDate.value, t.returnTime), est("Return date", "Return time")],
+    ...(!sameReturn && !isMissing(t.returnQuery) ? [["Return", t.returnQuery.value, est("Return place")] as [string, React.ReactNode, boolean]] : []),
+    ["Travellers", kids ? `${people} (${kids} ${kids === 1 ? "child" : "children"})` : `${people}`, est("Travellers", "Kids")],
+    ["Luggage", `${t.bags.value}`, est("Luggage")],
+  ];
   return (
     <Card className="space-y-3">
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <p className="flex items-center gap-1.5 text-[17px] font-semibold leading-tight"><MapPin size={15} className="shrink-0 text-sixt" />{isMissing(t.pickupQuery) ? <span className="text-red-700">Place needed</span> : t.pickupQuery.value}</p>
-          <p className="mt-1 text-[14px] text-ink-2">
-            {isMissing(t.pickupDate) ? <span className="text-red-700">date needed</span> : `${fmtDate(t.pickupDate.value)}${time(t.pickupTime)}`}
-            {" → "}
-            {isMissing(t.returnDate) ? <span className="text-red-700">date needed</span> : `${fmtDate(t.returnDate.value)}${time(t.returnTime)}`}
-            {days > 0 && <span className="text-ink-3"> · {days} day{days > 1 ? "s" : ""}</span>}
+      <div>
+        <div className="flex items-start justify-between gap-3">
+          <p className="flex min-w-0 items-center gap-1.5 text-[17px] font-semibold leading-tight">
+            <MapPin size={15} className="shrink-0 text-sixt" />{isMissing(t.pickupQuery) ? <span className="text-red-700">Place needed</span> : t.pickupQuery.value}
+            {est("Pickup place") && <Sparkles size={12} className="shrink-0 text-sixt" aria-label="Estimated, please check" />}
           </p>
-          {!sameReturn && !isMissing(t.returnQuery) && <p className="mt-0.5 text-[13px] text-ink-3">Return at {t.returnQuery.value}</p>}
+          <button onClick={onEdit} className="flex shrink-0 items-center gap-1 rounded-full bg-ink/5 px-2.5 py-1 text-[12px] font-semibold text-ink-2 hover:bg-ink/10"><Pencil size={11} /> Edit</button>
         </div>
-        <button onClick={onEdit} className="flex shrink-0 items-center gap-1 rounded-full bg-ink/5 px-2.5 py-1 text-[12px] font-semibold text-ink-2 hover:bg-ink/10"><Pencil size={11} /> Edit</button>
-      </div>
-      <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[13.5px] text-ink-2">
-        <span className="flex items-center gap-1"><Users size={13} className="text-ink-3" /> {people} {people === 1 ? "person" : "people"}{kids && ` (${t.children.value.length === 1 ? "kid" : "kids"} aged ${kids})`}</span>
-        <span className="flex items-center gap-1"><Briefcase size={13} className="text-ink-3" /> {t.bags.value} bag{t.bags.value === 1 ? "" : "s"}</span>
-        {dest && dest !== t.pickupQuery.value && <span className="flex items-center gap-1"><Plane size={13} className="text-ink-3" /> {dest}</span>}
-      </p>
-      {toCheck.length > 0 && (
-        <div className="space-y-1 rounded-xl border border-dashed border-ink/25 px-3 py-2">
-          <p className="flex items-center gap-1 text-[12px] font-semibold text-ink-2"><Sparkles size={11} className="text-sixt" /> Please check</p>
-          {toCheck.map((f) => (
-            <p key={f.label} className="text-[12.5px] leading-snug text-ink-2"><span className="font-medium text-ink">{f.label}:</span> {f.source.label.replace(/^Estimated:\s*/i, "")}</p>
+        <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 text-[14px]">
+          {rows.map(([k, v, e]) => (
+            <Fragment key={k}>
+              <dt className="text-ink-3">{k}</dt>
+              <dd className="flex min-w-0 items-start gap-1 text-ink-2">
+                <span>{v}</span>
+                {e && <Sparkles size={11} className="mt-1 shrink-0 text-sixt" aria-label="Estimated, please check" />}
+              </dd>
+            </Fragment>
           ))}
-        </div>
-      )}
+        </dl>
+      </div>
+      {toCheck.length > 0 && <p className="flex items-center gap-1 text-[12px] text-ink-3"><Sparkles size={11} className="text-sixt" /> Estimated, please check</p>}
       <div className="border-t border-ink/5 pt-2">
         <button onClick={() => setWhy((w) => !w)} aria-expanded={why} className="flex items-center gap-1 text-[12.5px] font-medium text-ink-3 hover:text-ink">
           <ChevronDown size={13} className={`transition ${why ? "rotate-180" : ""}`} /> How we got this
@@ -721,17 +729,40 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
 }
 
 // ---------------------------------------------------------------- Booking (note → add-ons, real MCP)
-const ICON_FOR_CODE: Record<string, typeof Baby> = { BS: Baby, CS: Baby, BO: Baby, AD: UserPlus, NG: Navigation };
+const ICON_FOR_CODE: Record<string, typeof Baby> = { BS: Baby, CS: Baby, BO: Baby, AD: UserPlus, NG: Navigation, FF: Fuel, T1: Ticket, BC: ShieldCheck, BQ: ShieldCheck, TG: ShieldCheck };
+
+/** POST /api/booking/prepare streams one JSON line per finished step, then the booking (or an error). */
+async function streamPrepare(body: unknown, onStep: (s: TraceStep) => void): Promise<{ booking?: PreparedBooking; error?: string }> {
+  const r = await fetch("/api/booking/prepare", { method: "POST", body: JSON.stringify(body) });
+  if (!r.body) return { error: "No answer from the server" };
+  const reader = r.body.getReader();
+  const dec = new TextDecoder();
+  let buf = "";
+  let out: { booking?: PreparedBooking; error?: string } = { error: "The connection closed before the booking was ready" };
+  for (;;) {
+    const { value, done } = await reader.read();
+    buf += dec.decode(value, { stream: !done });
+    const lines = buf.split("\n");
+    buf = done ? "" : lines.pop() ?? "";
+    for (const line of lines) {
+      if (!line.trim()) continue;
+      const m = JSON.parse(line);
+      if (m.step) onStep(m.step);
+      else if (m.booking) out = { booking: m.booking };
+      else if (m.error) out = { error: m.error };
+    }
+    if (done) return out;
+  }
+}
 
 export function BookingScreen({ trip: initialTrip, transcript = "", note = "", search, onBooked }: { trip: Trip; transcript?: string; note?: string; search?: Choices; onBooked: (b: PreparedBooking, reservationId: string, trip: Trip) => void }) {
   const [trip, setTrip] = useState(initialTrip);
-  const [dismissed, setDismissed] = useState<{ upsell?: boolean; day?: boolean }>({});
-  // The two offers come from the first booking and stay on screen; the customer can pick either, both or none,
-  // then we re-book once with everything they picked.
-  const [offers0, setOffers0] = useState<{ baseOfferId: string; baseTrip: Trip; upsell?: PreparedBooking["upsell"]; extraDay?: PreparedBooking["extraDay"] } | null>(null);
-  const [picked, setPicked] = useState({ upsell: false, day: false });
-  const [applied, setApplied] = useState({ upsell: false, day: false });
+  // The extra-day offer comes from the first booking and stays on screen; picking it re-books once with the new return date.
+  const [offers0, setOffers0] = useState<{ baseOfferId: string; baseTrip: Trip; extraDay?: PreparedBooking["extraDay"] } | null>(null);
+  const [picked, setPicked] = useState(false);
+  const [applied, setApplied] = useState(false);
   const [showPrice, setShowPrice] = useState(false);
+  const [paying, setPaying] = useState(false);
   const [appliedNote, setAppliedNote] = useState("");
   // Book unlocks only once the customer has scrolled through the whole review (car, offers, protection, extras)
   const [seenAll, setSeenAll] = useState(false);
@@ -743,6 +774,7 @@ export function BookingScreen({ trip: initialTrip, transcript = "", note = "", s
   const [err, setErr] = useState("");
   const [updating, setUpdating] = useState(false);
   const [recommended, setRecommended] = useState<{ id: string; reason: string } | null>(null);
+  const [liveSteps, setLiveSteps] = useState<TraceStep[]>([]);
 
   /** Customer edited protection or extras: push the change to SIXT and refresh the price. */
   async function applyChange(packageId: string, nextAddOns: AddOnChoice[]) {
@@ -786,16 +818,18 @@ export function BookingScreen({ trip: initialTrip, transcript = "", note = "", s
     // inline: re-book in place (offers applied) — the review stays on screen, no new page, no re-scroll
     if (inline) setUpdating(true); else setState("preparing");
     setErr("");
-    const r = await fetch("/api/booking/prepare", { method: "POST", body: JSON.stringify({ trip: forTrip, note: fullNote, options, search }) });
-    const d = await r.json();
+    setLiveSteps([]);
+    const res = await streamPrepare({ trip: forTrip, note: fullNote, options, search }, (st) => setLiveSteps((xs) => [...xs, st]))
+      .catch((e: Error) => ({ error: e.message, booking: undefined }));
     setSwitching("");
     if (inline) setUpdating(false);
-    if (!r.ok) {
-      setErr(d.error);
+    const d = res.booking!;
+    if (!res.booking) {
+      setErr(res.error ?? "Something went wrong");
       if (!inline) setState("error");
       return false;
     }
-    if (!options) setOffers0({ baseOfferId: d.offer.offer_id, baseTrip: forTrip, upsell: d.upsell, extraDay: d.extraDay });
+    if (!options) setOffers0({ baseOfferId: d.offer.offer_id, baseTrip: forTrip, extraDay: d.extraDay });
     // keep the trace growing across updates so "What the agent did" tells the whole story
     setBooking(inline && booking ? { ...d, trace: [...booking.trace, ...d.trace] } : d);
     setTrip(forTrip);
@@ -803,30 +837,25 @@ export function BookingScreen({ trip: initialTrip, transcript = "", note = "", s
     return true;
   }
 
-  const pending = picked.upsell !== applied.upsell || picked.day !== applied.day;
-  const changes = Number(picked.upsell !== applied.upsell) + Number(picked.day !== applied.day);
+  const pending = picked !== applied;
+  const changes = Number(pending);
 
-  /** Re-book once with everything the customer picked: better car and/or one more day. Protection and extras stay. */
+  /** Re-book once with the picked return date: one more day, or back to the original. Car, protection and extras stay. */
   async function applyPicks() {
     if (!booking || !offers0) return;
-    const car = picked.upsell && offers0.upsell ? offers0.upsell.offer : null;
-    const day = picked.day && offers0.extraDay ? offers0.extraDay : null;
-    setSwitching(
-      car && day ? `Switching to the ${car.title} and adding a day…`
-      : car ? `Switching to the ${car.title}…`
-      : day ? `Adding a day, back on ${fmtDate(day.newReturnDate)}…`
-      : "Going back to your original choice…",
-    );
+    const day = picked && offers0.extraDay ? offers0.extraDay : null;
+    setSwitching(day ? `Adding a day, back on ${fmtDate(day.newReturnDate)}…` : "Going back to your original dates…");
     const nextTrip: Trip = day ? { ...offers0.baseTrip, returnDate: { value: day.newReturnDate, source: { label: "You added a day", kind: "said" } } } : offers0.baseTrip;
-    const ok = await prepare({ offerId: car ? car.offer_id : offers0.baseOfferId, packageId: booking.protection.id, addOns: booking.addOns }, nextTrip, true);
+    const ok = await prepare({ offerId: offers0.baseOfferId, packageId: booking.protection.id, protectionReason: booking.protection.reason, addOns: booking.addOns }, nextTrip, true);
     if (ok) {
       setApplied(picked);
-      setAppliedNote(car && day ? `${car.title} and an extra day added` : car ? `Switched to the ${car.title}` : day ? `Extra day added, back on ${fmtDate(day.newReturnDate)}` : "Back to your original choice");
+      setAppliedNote(day ? `Extra day added, back on ${fmtDate(day.newReturnDate)}` : "Back to your original dates");
     }
   }
 
   async function confirm() {
     if (!booking) return;
+    setPaying(false);
     setState("confirming");
     const r = await fetch("/api/booking/confirm", {
       method: "POST",
@@ -850,11 +879,11 @@ export function BookingScreen({ trip: initialTrip, transcript = "", note = "", s
     : state === "review" ? (
       <div className="space-y-2">
         {appliedNote && <p className="fade-up flex items-center justify-center gap-1.5 text-[13px] font-medium text-emerald-700"><Check size={14} strokeWidth={2.5} /> {appliedNote} · price updated</p>}
-        <Btn onClick={confirm} disabled={updating || !seenAll}>
+        <Btn onClick={() => setPaying(true)} disabled={updating || !seenAll}>
           {updating ? <><Loader2 size={16} className="animate-spin" /> Updating price…</> : seenAll ? <span className="tabular">Book · {booking!.summary.total_price}</span> : <><ChevronDown size={16} /> Scroll to review before booking</>}
         </Btn>
         <button onClick={() => setShowPrice(true)} className="flex w-full items-center justify-center gap-1 text-[13px] font-semibold text-ink-2 hover:text-ink"><Receipt size={13} /> See price details</button>
-        <p className="text-center text-[12px] leading-snug text-ink-3">Pay at check-in, not now. Free cancellation until 24h before. By booking you accept SIXT&apos;s rental terms.</p>
+        <p className="text-center text-[12px] leading-snug text-ink-3">Pay now with your saved card. Free cancellation until 24h before, fully refunded. By booking you accept SIXT&apos;s rental terms.</p>
       </div>
     )
     : state === "confirming" ? <Btn disabled><Loader2 size={16} className="animate-spin" /> Booking…</Btn>
@@ -866,11 +895,12 @@ export function BookingScreen({ trip: initialTrip, transcript = "", note = "", s
       <Header title={trip.pickupQuery.value} sub={`${fmtDate(trip.pickupDate.value)} → ${fmtDate(trip.returnDate.value)} · ${people} travellers · ${trip.bags.value} bags`} step={2} />
       <div className="space-y-3 px-5">
         {state === "preparing" && (switching ? (
-          <Card className="fade-up"><p className="flex items-center gap-2 text-[14px] font-medium"><Loader2 size={15} className="animate-spin text-sixt" /> {switching}</p><p className="mt-1 text-[12.5px] text-ink-3">Updating your reservation with SIXT.</p></Card>
-        ) : <Preparing />)}
+          <Card className="fade-up"><p className="flex items-center gap-2 text-[14px] font-medium"><Loader2 size={15} className="animate-spin text-sixt" /> {switching}</p><p className="mt-1 text-[12.5px] text-ink-3">{liveSteps.at(-1)?.group ?? liveSteps.at(-1)?.summary ?? "Updating your reservation with SIXT."}</p></Card>
+        ) : <Preparing steps={liveSteps} />)}
 
         {state === "error" && (
           <Card className="fade-up ring-1 ring-red-200">
+            {liveSteps.length > 0 && <div className="mb-3 border-b border-ink/5 pb-3"><StepList steps={liveSteps} /></div>}
             <p className="flex items-center gap-2 text-sm font-medium text-red-700"><CircleAlert size={16} /> {err}</p>
           </Card>
         )}
@@ -879,11 +909,8 @@ export function BookingScreen({ trip: initialTrip, transcript = "", note = "", s
           <Review b={booking} recommendedId={recommended?.id ?? booking.protection.id} updating={updating} error={err} onChange={applyChange}
             tips={state === "review" && (
               <>
-                {offers0?.upsell && !dismissed.upsell && (
-                  <SuggestionCard b={{ ...booking, upsell: offers0.upsell }} selected={picked.upsell} onToggle={() => setPicked((p) => ({ ...p, upsell: !p.upsell }))} onNo={() => setDismissed((d) => ({ ...d, upsell: true }))} />
-                )}
-                {offers0?.extraDay && !dismissed.day && (
-                  <ExtraDayCard b={{ ...booking, extraDay: offers0.extraDay }} selected={picked.day} onToggle={() => setPicked((p) => ({ ...p, day: !p.day }))} onNo={() => setDismissed((d) => ({ ...d, day: true }))} />
+                {offers0?.extraDay && (
+                  <ExtraDayCard b={{ ...booking, extraDay: offers0.extraDay }} selected={picked} onToggle={() => setPicked((p) => !p)} />
                 )}
               </>
             )} />
@@ -891,112 +918,75 @@ export function BookingScreen({ trip: initialTrip, transcript = "", note = "", s
       </div>
     </Screen>
     {showPrice && booking && <PriceSheet summary={booking.summary} onClose={() => setShowPrice(false)} />}
+    {paying && booking && <PaymentSheet b={booking} onCancel={() => setPaying(false)} onPaid={confirm} />}
     </>
   );
 }
 
 
-function ExtraDayCard({ b, selected, onToggle, onNo }: { b: PreparedBooking; selected: boolean; onToggle: () => void; onNo: () => void }) {
+/** One more day as a simple switch. It stays on screen either way, so the customer can change their mind. */
+function ExtraDayCard({ b, selected, onToggle }: { b: PreparedBooking; selected: boolean; onToggle: () => void }) {
   const e = b.extraDay!;
-  const oldReturn = new Date(`${e.newReturnDate}T12:00:00Z`);
-  oldReturn.setUTCDate(oldReturn.getUTCDate() - 1);
-  const day = (d: Date) => d.toLocaleDateString("en-GB", { weekday: "short", timeZone: "UTC" });
-  const num = (d: Date) => d.toLocaleDateString("en-GB", { day: "numeric", timeZone: "UTC" });
-  const next = new Date(`${e.newReturnDate}T12:00:00Z`);
+  const n = Math.round(e.extraTotal);
+  const price = n < 0 ? `€${Math.abs(n)} less in total` : n === 0 ? "no extra cost" : `${e.estimated ? "about " : ""}+€${n}`;
   return (
-    <Card className={`fade-up transition ${selected ? "ring-2 ring-sixt" : ""}`}>
-      <div className="flex gap-3">
+    <Card className="fade-up">
+      <button onClick={onToggle} role="switch" aria-checked={selected} className="flex w-full items-center gap-3 text-left">
         <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-ink/[.06] text-ink"><CalendarPlus size={15} /></span>
-        <div className="min-w-0 flex-1">
-          <p className="text-[15px] font-bold leading-tight">No rush on the way back?</p>
-          <p className="mt-1 text-[13px] leading-snug text-ink-2">
-            Keep the car until {fmtDate(e.newReturnDate)} and drive to the airport relaxed. {Math.round(e.extraTotal) < 0
-              ? `The longer-rental rate kicks in, so ${e.days} days costs €${Math.abs(e.extraTotal).toFixed(0)} less than ${e.days - 1}, everything included.`
-              : Math.round(e.extraTotal) === 0
-                ? "The extra day costs nothing."
-                : `That's ${e.estimated ? "about " : ""}€${e.extraTotal.toFixed(0)} for the whole extra day, everything included.`}
-          </p>
-        </div>
-      </div>
-      {/* visual: old return day crossed over to the new one, like the car tile in the suggestion card */}
-      <div className="mt-3 flex items-center gap-3 rounded-xl bg-paper p-2.5 pl-3">
-        <div className="min-w-0 flex-1">
-          <p className="text-[14.5px] font-semibold leading-tight">{e.days} days instead of {e.days - 1}</p>
-          <p className="text-[12.5px] text-ink-3">Return {fmtDate(e.newReturnDate)} · {Math.round(e.extraTotal) < 0 ? `€${Math.abs(e.extraTotal).toFixed(0)} less for the trip` : Math.round(e.extraTotal) === 0 ? "free" : `${e.estimated ? "about " : ""}€${e.extraTotal.toFixed(0)} more for the trip`}</p>
-        </div>
-        <div className="flex shrink-0 items-center gap-1.5" aria-hidden>
-          <span className="flex h-11 w-10 flex-col overflow-hidden rounded-lg bg-white text-center opacity-50 shadow-[0_1px_2px_rgba(0,0,0,.08)]">
-            <span className="bg-ink/40 text-[8.5px] font-bold uppercase leading-[14px] text-white">{day(oldReturn)}</span>
-            <span className="text-[16px] font-black leading-[28px] text-ink-2 line-through">{num(oldReturn)}</span>
-          </span>
-          <ChevronRight size={14} className="text-ink/30" />
-          <span className="flex h-11 w-10 flex-col overflow-hidden rounded-lg bg-white text-center shadow-[0_2px_6px_rgba(255,95,0,.25)] ring-1 ring-sixt/40">
-            <span className="bg-sixt text-[8.5px] font-bold uppercase leading-[14px] text-white">{day(next)}</span>
-            <span className="text-[16px] font-black leading-[28px]">{num(next)}</span>
-          </span>
-        </div>
-      </div>
-      <div className="mt-3 flex items-center gap-2">
-        <PickButton selected={selected} onClick={onToggle} label="Keep it a day longer" selectedLabel="Extra day added" />
-        {!selected && <button onClick={onNo} className="min-h-11 whitespace-nowrap rounded-xl px-3 text-[14px] text-ink-2 hover:bg-ink/5">Not needed</button>}
-      </div>
+        <span className="min-w-0 flex-1">
+          <span className="block text-[14.5px] font-semibold">One more day</span>
+          <span className="block text-[13px] leading-snug text-ink-2">Return {fmtDate(e.newReturnDate)}, no rush on your last day · {price}, everything included</span>
+        </span>
+        <span className={`relative h-6 w-10 shrink-0 rounded-full transition ${selected ? "bg-sixt" : "bg-ink/15"}`}>
+          <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-all ${selected ? "left-[18px]" : "left-0.5"}`} />
+        </span>
+      </button>
     </Card>
   );
 }
 
-// A personal tip from someone who knows the customer's taste. Not a banner, not a price tag up front.
-function SuggestionCard({ b, selected, onToggle, onNo }: { b: PreparedBooking; selected: boolean; onToggle: () => void; onNo: () => void }) {
-  const u = b.upsell!;
+/** Live: the general steps fill in as SIXT and the AI answer; the newest one spins until the next one starts. */
+function Preparing({ steps }: { steps: TraceStep[] }) {
   return (
-    <Card className={`fade-up transition ${selected ? "ring-2 ring-sixt" : ""}`}>
-      <div className="flex gap-3">
-        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-ink/[.06] text-ink"><History size={15} /></span>
-        <div className="min-w-0 flex-1">
-          <p className="text-[15px] font-bold leading-tight">We remember what you like</p>
-          <p className="mt-1 text-[13px] leading-snug text-ink-2">{u.reason}</p>
-        </div>
-      </div>
-      <div className="mt-3 flex items-center gap-3 rounded-xl bg-paper p-2.5 pl-3">
-        <div className="min-w-0 flex-1">
-          <p className="text-[14.5px] font-semibold leading-tight">{u.offer.title}</p>
-          <p className="text-[12.5px] text-ink-3">{u.offer.bags_count} bags · {u.offer.transmission_type[0].toUpperCase() + u.offer.transmission_type.slice(1)} · €{u.extraTotal.toFixed(0)} more for the trip</p>
-        </div>
-        {u.offer.image && <img onError={(e) => (e.currentTarget.style.display = "none")} src={u.offer.image} alt="" className="h-10 w-20 object-contain" />}
-      </div>
-      <div className="mt-3 flex items-center gap-2">
-        <PickButton selected={selected} onClick={onToggle} label={`Take the ${u.offer.title.split(" ").slice(0, 2).join(" ")}`} selectedLabel={`${u.offer.title.split(" ").slice(0, 2).join(" ")} selected`} />
-        {!selected && <button onClick={onNo} className="min-h-11 whitespace-nowrap rounded-xl px-3 text-[14px] text-ink-2 hover:bg-ink/5">I&apos;m happy with mine</button>}
-      </div>
+    <Card className="fade-up">
+      {steps.length ? <StepList steps={steps} live /> : (
+        <p className="flex items-center gap-2.5 text-[14px] text-ink-2"><Loader2 size={15} className="shrink-0 animate-spin text-sixt" /> Connecting to SIXT…</p>
+      )}
     </Card>
   );
 }
 
-function PickButton({ selected, onClick, label, selectedLabel }: { selected: boolean; onClick: () => void; label: string; selectedLabel: string }) {
-  return selected ? (
-    <button onClick={onClick} className="flex min-h-11 items-center gap-1.5 whitespace-nowrap rounded-xl bg-sixt/10 px-4 text-[14px] font-semibold text-sixt-dark ring-1 ring-sixt/40 hover:bg-sixt/15" aria-pressed="true">
-      <Check size={14} strokeWidth={3} /> {selectedLabel} <span className="ml-1 font-normal text-ink-3">· Undo</span>
-    </button>
-  ) : (
-    <button onClick={onClick} className="min-h-11 whitespace-nowrap rounded-xl bg-sixt px-4 text-[14px] font-semibold text-white shadow-[0_4px_14px_-4px_rgba(255,95,0,.6)] hover:bg-sixt-dark" aria-pressed="false">{label}</button>
-  );
+type StepGroup = { label: string; steps: TraceStep[] };
+
+/** Consecutive steps of the same group become one row. Steps without a group stand alone. */
+function groupSteps(steps: TraceStep[]): StepGroup[] {
+  const out: StepGroup[] = [];
+  for (const s of steps) {
+    const last = out.at(-1);
+    if (s.group && last?.label === s.group) last.steps.push(s);
+    else out.push({ label: s.group ?? s.summary, steps: [s] });
+  }
+  return out;
 }
 
-function Preparing() {
-  const steps = ["Finding cars for your group", "Holding the right size", "Picking protection for mountain roads", "Setting up your extras", "Getting the final price"];
-  const [n, setN] = useState(0);
-  useEffect(() => {
-    const t = setInterval(() => setN((x) => Math.min(x + 1, steps.length - 1)), 1600);
-    return () => clearInterval(t);
-  }, [steps.length]);
+/** Just the general steps, so the customer sees the work getting done: a tick when done, a spinner on the current one. */
+function StepList({ steps, live = false }: { steps: TraceStep[]; live?: boolean }) {
+  const groups = groupSteps(steps);
   return (
-    <Card className="fade-up space-y-2.5">
-      {steps.map((s, i) => (
-        <p key={s} className={`flex items-center gap-2.5 text-[14px] transition ${i > n ? "text-ink/25" : "text-ink"}`}>
-          {i < n ? <Check size={15} className="text-emerald-600" /> : i === n ? <Loader2 size={15} className="animate-spin text-sixt" /> : <span className="h-[15px] w-[15px] rounded-full border border-ink/15" />}
-          {s}
-        </p>
-      ))}
-    </Card>
+    <ol className="space-y-2.5">
+      {groups.map((g, i) => {
+        const failed = g.steps.some((s) => !s.ok);
+        const working = live && i === groups.length - 1 && !failed;
+        return (
+          <li key={i} className="fade-up flex items-center gap-2.5 text-[14px]">
+            {working ? <Loader2 size={15} className="shrink-0 animate-spin text-sixt" />
+              : failed ? <CircleAlert size={15} className="shrink-0 text-red-600" />
+              : <Check size={15} className="shrink-0 text-emerald-600" strokeWidth={2.5} />}
+            <span className={failed ? "text-red-700" : "text-ink"}>{g.label}</span>
+          </li>
+        );
+      })}
+    </ol>
   );
 }
 
@@ -1025,14 +1015,18 @@ function Review({ b, recommendedId, updating, error, onChange, tips }: {
         <div className="flex items-center gap-3 p-4">
           <div className="min-w-0 flex-1">
             <p className="text-[17px] font-black leading-tight">{b.offer.passengers_count} seats · {b.offer.bags_count} bags reserved</p>
-            <p className="text-[13px] capitalize text-ink-2">{b.offer.transmission_type} · e.g. {b.offer.title}</p>
+            <p className="text-[13px] text-ink-2"><span className="capitalize">{b.offer.transmission_type}</span> · e.g. {b.offer.title}</p>
           </div>
           {b.offer.image && <img onError={(e) => (e.currentTarget.style.display = "none")} src={b.offer.image} alt="" className="h-16 w-28 object-contain" />}
         </div>
-        <p className="flex items-center gap-1.5 border-t border-ink/5 px-4 py-2 text-[12.5px] text-ink-2"><MapPin size={12} className="text-sixt" /> You pick the exact car on the lot, at check-in.</p>
+        <p className="flex items-center gap-1.5 border-t border-ink/5 px-4 py-2 text-[12.5px] text-ink-2"><MapPin size={12} className="text-sixt" /> You pick the exact car on the lot, when you arrive.</p>
       </Card>
 
       {tips}
+
+      {b.mileage && (
+        <Card><Row icon={<Gauge size={15} />} title={b.mileage.title} reason={b.mileage.reason} /></Card>
+      )}
 
       {/* Protection */}
       <Card className={updating ? "opacity-60 transition" : "transition"}>
@@ -1079,7 +1073,7 @@ function Review({ b, recommendedId, updating, error, onChange, tips }: {
             const max = b.available.find((x) => x.charge_code === a.charge_code)?.max_quantity ?? 1;
             return (
               <div key={a.charge_code} className="flex items-start gap-2">
-                <div className="min-w-0 flex-1"><Row icon={<I size={15} />} title={`${a.title}${a.quantity > 1 ? ` ×${a.quantity}` : ""}`} sub={a.price_label} reason={a.reason} /></div>
+                <div className="min-w-0 flex-1"><Row icon={<I size={15} />} title={`${a.title}${a.quantity > 1 ? ` ×${a.quantity}` : ""}`} sub={a.price_label} reason={a.reason} tag={a.source === "suggested" ? "Suggested for your trip" : undefined} /></div>
                 {editExtras && <Stepper qty={a.quantity} max={max} disabled={updating} onChange={(q) => setQty(a.charge_code, q)} />}
               </div>
             );
@@ -1102,15 +1096,9 @@ function Review({ b, recommendedId, updating, error, onChange, tips }: {
       {error && <p className="flex items-center gap-2 rounded-xl bg-red-50 p-2.5 text-[13px] text-red-700"><CircleAlert size={14} /> {error}</p>}
 
       <button onClick={() => setShowTrace((s) => !s)} className="flex w-full items-center justify-center gap-1 text-[12.5px] text-ink-3">
-        <ChevronRight size={12} className={`transition ${showTrace ? "rotate-90" : ""}`} /> What the agent did · {b.trace.length} SIXT calls
+        <ChevronRight size={12} className={`transition ${showTrace ? "rotate-90" : ""}`} /> How we set this up · {groupSteps(b.trace).length} steps
       </button>
-      {showTrace && (
-        <div className="space-y-1 rounded-2xl bg-ink p-3 font-mono text-[12px] text-white/70">
-          {b.trace.map((t, i) => (
-            <p key={i} className={t.ok ? "" : "text-red-400"}><span className="text-sixt">{t.tool}</span> {t.summary} <span className="text-white/30">{t.ms}ms</span></p>
-          ))}
-        </div>
-      )}
+      {showTrace && <Card><StepList steps={b.trace} /></Card>}
     </div>
   );
 }
@@ -1133,20 +1121,21 @@ function Stepper({ qty, max, disabled, onChange }: { qty: number; max: number; d
   );
 }
 
-function Row({ icon, title, sub, reason }: { icon: React.ReactNode; title: string; sub?: string; reason: string }) {
+function Row({ icon, title, sub, reason, tag }: { icon: React.ReactNode; title: string; sub?: string; reason: string; tag?: string }) {
   return (
     <div className="flex gap-3">
       <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-ink/[.06] text-ink">{icon}</span>
       <div className="min-w-0 flex-1">
         <div className="flex justify-between gap-2"><p className="text-[14.5px] font-semibold">{title}</p>{sub && <p className="shrink-0 text-[12px] text-ink-3">{sub}</p>}</div>
         <p className="text-[13px] leading-snug text-ink-2">{reason}</p>
+        {tag && <span className="mt-1 inline-block rounded-full bg-sixt/10 px-1.5 py-0.5 text-[11px] font-bold uppercase tracking-wide text-sixt">{tag}</span>}
       </div>
     </div>
   );
 }
 
 // ---------------------------------------------------------------- Confirmed
-export function Confirmed({ b, reservationId, onNext }: { b: PreparedBooking; reservationId: string; onNext: () => void }) {
+export function Confirmed({ b, reservationId, flight, onNext }: { b: PreparedBooking; reservationId: string; flight?: string; onNext: () => void }) {
   const [showPrice, setShowPrice] = useState(false);
   return (
     <>
@@ -1161,16 +1150,18 @@ export function Confirmed({ b, reservationId, onNext }: { b: PreparedBooking; re
         <Card className="space-y-2.5 text-[14px]">
           <Line k="Pick up" v={`${b.summary.pickup_location}, ${fmtDate(b.summary.pickup_at)}`} />
           <Line k="Return" v={`${b.summary.return_location}, ${fmtDate(b.summary.return_at)}`} />
-          <Line k="Total" v={`${b.summary.total_price}, paid at check-in`} />
+          <Line k="Total" v={`${b.summary.total_price}, paid`} />
         </Card>
         <Card className="flex gap-3">
           <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-ink/[.06] text-ink"><Clock size={15} /></span>
-          <p className="text-[14px] leading-snug">Check-in opens <b>24 hours before pickup</b>. See the cars on the lot and pick yours, like choosing a seat.</p>
+          <p className="text-[14px] leading-snug"><b>24 hours in advance</b>, see the real cars on the lot and pick yours, like choosing a seat.</p>
         </Card>
-        <Card className="flex gap-3">
-          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-ink/[.06] text-ink"><Plane size={15} /></span>
-          <p className="text-[14px] leading-snug">We&apos;re tracking your flight. If it&apos;s late, your car waits.</p>
-        </Card>
+        {flight && (
+          <Card className="flex gap-3">
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-ink/[.06] text-ink"><Plane size={15} /></span>
+            <p className="text-[14px] leading-snug">We&apos;re tracking flight <b>{flight}</b>. If it&apos;s late, your car waits.</p>
+          </Card>
+        )}
       </div>
     </Screen>
     </>
@@ -1180,44 +1171,35 @@ const Line = ({ k, v }: { k: string; v: string }) => (
   <div className="flex justify-between gap-3"><span className="text-ink-3">{k}</span><span className="text-right font-semibold">{v}</span></div>
 );
 
-// ---------------------------------------------------------------- Check-in (24h before) + lot map
-export function Lot({ trip, b, mode, pinned, onTake }: { trip: Trip; b: PreparedBooking; mode: "checkin" | "arrived"; pinned?: LotCar | null; onTake: (c: LotCar) => void }) {
+// ---------------------------------------------------------------- On arrival: lot map, pick your car
+export function Lot({ trip, b, search, flight, onTake }: { trip: Trip; b: PreparedBooking; search?: Choices; flight?: string; onTake: (c: LotCar) => void }) {
   const [cars, setCars] = useState<LotCar[] | null>(null);
   const [sel, setSel] = useState<LotCar | null>(null);
   const [paying, setPaying] = useState(false);
 
   useEffect(() => {
-    fetch("/api/lot", { method: "POST", body: JSON.stringify({ trip, booked: b.offer, offers: b.offers }) })
+    fetch("/api/lot", { method: "POST", body: JSON.stringify({ trip, booked: b.offer, offers: b.offers, search, addOns: b.addOns, protection: b.protection }) })
       .then((r) => r.json())
       .then((d: { cars: LotCar[] }) => {
         setCars(d.cars);
-        // One decision only: at check-in your booked car is preselected; on arrival the car you pinned is waiting.
-        const waiting = (mode === "arrived" && pinned && d.cars.find((c) => c.spot === pinned.spot)) || d.cars.find((c) => c.booked) || d.cars.find((c) => c.fits) || null;
+        // One decision only: your booked car is preselected; tap another orange car to switch.
+        const waiting = d.cars.find((c) => c.booked) || d.cars.find((c) => c.fits) || null;
         setSel(waiting);
       });
-  }, [trip, b, mode, pinned]);
+  }, [trip, b, search]);
 
   const days = Math.max(1, Math.round((+new Date(b.summary.return_at.replace(" ", "T")) - +new Date(b.summary.pickup_at.replace(" ", "T"))) / 864e5));
 
-  const footer =
-    mode === "checkin" ? (
-      <Btn variant="dark" disabled={!sel} onClick={() => sel && onTake(sel)}>{sel ? <><Pin size={16} /> Pin the {sel.title}</> : "Tap an orange car"}</Btn>
-    ) : (
-      <Btn disabled={!sel} onClick={() => sel && setPaying(true)}>{sel ? `Take this car · ${sel.spot}` : "Tap an orange car"}</Btn>
-    );
+  const footer = <Btn disabled={!sel} onClick={() => sel && (sel.extraPerDay > 0 ? setPaying(true) : onTake(sel))}>{sel ? `Take this car · ${sel.spot}` : "Tap an orange car"}</Btn>;
 
   return (
     <>
     <Screen footer={footer}>
-      <Header
-        title={mode === "checkin" ? "Check-in is open" : "Pick your car"}
-        sub={mode === "checkin" ? `Tomorrow 11:00 at ${b.summary.pickup_location}. Your car is selected. Pin it, or tap another orange car.` : `You've landed. ${b.summary.pickup_location}, P2, level B.`}
-        step={3}
-      />
-      {mode === "arrived" && pinned && sel?.spot === pinned.spot && (
+      <Header title="Pick your car" sub={`${flight ? "You've landed. " : ""}${b.summary.pickup_location}, P2, level B.`} step={3} />
+      {sel?.booked && (
         <div className="fade-up mx-5 mb-3 flex gap-2.5 rounded-2xl bg-emerald-50 px-3.5 py-3 text-[14px] leading-snug text-emerald-900">
           <Check size={17} strokeWidth={2.5} className="mt-0.5 shrink-0 text-emerald-600" />
-          <span>Your {pinned.title} is waiting in <b>{pinned.spot}</b>. Follow the orange line, or tap another orange car to switch.</span>
+          <span>Your {sel.title} is waiting in <b>{sel.spot}</b>. Follow the orange line, or tap another orange car to switch.</span>
         </div>
       )}
       <div>
@@ -1233,8 +1215,8 @@ export function Lot({ trip, b, mode, pinned, onTake }: { trip: Trip; b: Prepared
           <LotMap cars={cars} selected={sel?.spot} onSelect={setSel} />
         )}
         <div className="mt-2.5 flex items-center justify-center gap-4 text-[12px] text-ink-3">
-          <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm bg-sixt" /> Fits your group</span>
-          <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm bg-[#3a3a3a]" /> Too small</span>
+          <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm bg-sixt" /> Like your booking</span>
+          <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm bg-[#3a3a3a]" /> Not for you</span>
           <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full bg-blue-500" /> You</span>
         </div>
       </div>
@@ -1265,40 +1247,26 @@ export function Lot({ trip, b, mode, pinned, onTake }: { trip: Trip; b: Prepared
             </span>
             <span className="text-ink-3">Deposit €{sel.extraPerDay > 20 ? 800 : 500}</span>
           </div>
+          {(b.addOns.length > 0 || b.protection?.name) && (
+            <p className="mt-2.5 border-t border-ink/5 pt-2.5 text-[12.5px] leading-snug text-ink-2">
+              <Check size={12} strokeWidth={3} className="mr-1 inline text-emerald-600" />
+              Comes with what you booked: {[...b.addOns.map((a) => `${a.title ?? a.charge_code}${a.quantity > 1 ? ` ×${a.quantity}` : ""}`), b.protection?.name].filter(Boolean).join(", ")}
+            </p>
+          )}
         </Card>
       )}
     </Screen>
-    {paying && sel && <PaymentSheet b={b} car={sel} days={days} onCancel={() => setPaying(false)} onPaid={() => onTake(sel)} />}
+    {paying && sel && <PaymentSheet b={b} upgrade={{ car: sel, days }} onCancel={() => setPaying(false)} onPaid={() => onTake(sel)} />}
     </>
   );
 }
 
-// ---------------------------------------------------------------- Pinned
-export function Pinned({ car, onNext }: { car: LotCar; onNext: () => void }) {
-  return (
-    <Screen footer={<Btn variant="dark" onClick={onNext}>OK</Btn>}>
-      <Header title="Pinned" sub="We'll try to keep it for you. Your final pick happens when you land." />
-      <div className="px-5">
-        <Card className="flex items-center gap-4">
-          <svg viewBox="-30 -45 60 90" className="h-24 w-14"><CarTop body={car.body} fill="#ff5f00" glass="#2a1a10" /></svg>
-          <div>
-            <p className="text-[18px] font-black leading-tight">{car.title}</p>
-            <p className="text-[13px] text-ink-3">Spot {car.spot} (expected)</p>
-            <p className="mt-2 flex items-center gap-1.5 text-[13px] text-ink-2"><Plane size={12} className="text-sixt" /> We&apos;ll ping you when you land</p>
-          </div>
-        </Card>
-      </div>
-    </Screen>
-  );
-}
-
 // ---------------------------------------------------------------- Wallet key + unlock
-export function Key({ car, reservationId, recorded, onWalkAround, validFrom, validUntil, inWallet, onAddToWallet }: {
-  car: LotCar; reservationId: string; recorded?: boolean; onWalkAround?: () => void;
+export function Key({ car, reservationId, recorded, validFrom, validUntil, inWallet, onAddToWallet }: {
+  car: LotCar; reservationId: string; recorded?: boolean;
   validFrom?: string; validUntil?: string; inWallet?: boolean; onAddToWallet?: () => void;
 }) {
-  const [unlocked, setUnlocked] = useState(!!recorded);
-  const [skipped, setSkipped] = useState(false);
+  const [unlocked, setUnlocked] = useState(false);
   const [adding, setAdding] = useState(false);
   const when = (d?: string) => (d ? `${fmtDate(d)} ${d.slice(11, 16)}` : "");
   function addToWallet() {
@@ -1353,21 +1321,8 @@ export function Key({ car, reservationId, recorded, onWalkAround, validFrom, val
           <div className="fade-up w-full">
             <p className="text-[20px] font-bold">Unlocked</p>
             {inWallet && <p className="text-[12.5px] text-white/45">Tap again to lock. Your key works until the car is back.</p>}
-            {recorded || skipped ? (
-              <>
-                {recorded && <p className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-emerald-500/15 px-3 py-1 text-[13px] font-semibold text-emerald-300"><ShieldCheck size={13} /> Car condition saved</p>}
-                <p className="mt-2 text-[14px] leading-snug text-white/60">Enjoy the trip. To return, park in any SIXT spot and walk away. We&apos;ll handle the rest.</p>
-              </>
-            ) : (
-              <div className="mt-4 rounded-2xl bg-white/[.07] p-4 text-left">
-                <p className="flex items-center gap-2 text-[16px] font-bold"><Video size={17} className="text-sixt" /> Walk around your car?</p>
-                <p className="mt-1 text-[13px] leading-snug text-white/60">Film a 20-second circle around it. Any dent or scratch goes on record before you drive, so it&apos;s never charged to you.</p>
-                <div className="mt-3 flex gap-2">
-                  <button onClick={onWalkAround} className="flex-1 rounded-xl bg-sixt py-2.5 text-[14px] font-semibold text-white">Film walk-around</button>
-                  <button onClick={() => setSkipped(true)} className="rounded-xl px-3 py-2.5 text-[14px] text-white/50 hover:text-white">Skip</button>
-                </div>
-              </div>
-            )}
+            {recorded && <p className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-emerald-500/15 px-3 py-1 text-[13px] font-semibold text-emerald-300"><ShieldCheck size={13} /> Car condition saved</p>}
+            <p className="mt-2 text-[14px] leading-snug text-white/60">Enjoy the trip. To return, park in any SIXT spot and walk away. We&apos;ll handle the rest.</p>
           </div>
         ) : (
           <>
@@ -1389,9 +1344,9 @@ const SIDES: { from: number; to: number; label: string }[] = [
   { from: 18, to: 99, label: "Front" },
 ];
 
-export function WalkAround({ car, reservationId, onDone, onPhase }: { car: LotCar; reservationId: string; onDone: () => void; onPhase?: (recording: boolean) => void }) {
-  const [phase, setPhase] = useState<"record" | "upload" | "analyze" | "report">("record");
-  useEffect(() => { onPhase?.(phase === "record"); }, [phase, onPhase]);
+export function WalkAround({ car, reservationId, onDone, onSkip, onPhase, autoStart }: { car: LotCar; reservationId: string; onDone: () => void; onSkip: () => void; onPhase?: (dark: boolean) => void; autoStart?: boolean }) {
+  const [phase, setPhase] = useState<"intro" | "record" | "upload" | "analyze" | "report">(autoStart ? "record" : "intro");
+  useEffect(() => { onPhase?.(phase === "intro" || phase === "record"); }, [phase, onPhase]);
   const [t, setT] = useState(0);
   const [progress, setProgress] = useState(0);
   const [report, setReport] = useState<ConditionReport | null>(null);
@@ -1415,6 +1370,8 @@ export function WalkAround({ car, reservationId, onDone, onPhase }: { car: LotCa
       }
     }, 90);
   }
+
+  if (phase === "intro") return <WalkAroundIntro car={car} onStart={() => setPhase("record")} onSkip={onSkip} />;
 
   if (phase === "record")
     return (
@@ -1476,9 +1433,35 @@ export function WalkAround({ car, reservationId, onDone, onPhase }: { car: LotCa
       </div>
     );
 
+  return <ConditionReportView report={report} onDone={onDone} />;
+}
+
+/** First walk-around screen, shared by the scripted and the live version. */
+export function WalkAroundIntro({ car, onStart, onSkip }: { car: LotCar; onStart: () => void; onSkip: () => void }) {
   return (
-    <Screen className="bg-paper text-ink" footer={<Btn onClick={onDone}>Start driving</Btn>}>
-      <Header title="Dent noted" sub={`${report.car} · spot ${report.spot} · condition saved to your rental`} />
+    <div className="flex h-full flex-col justify-end px-5 pb-10 text-white">
+      <div className="flex flex-1 flex-col items-center justify-center text-center">
+        <span className="flex h-20 w-20 items-center justify-center rounded-full bg-sixt/15 text-sixt"><Video size={36} /></span>
+        <p className="mt-5 text-[24px] font-black leading-tight">Walk around your car?</p>
+        <p className="mt-2 text-[14px] leading-snug text-white/60">Before you get your key, film a 20-second circle around the {car.title} in {car.spot}. Any dent or scratch goes on record before you drive, so it&apos;s never charged to you.</p>
+      </div>
+      <button onClick={onStart} className="w-full rounded-2xl bg-sixt py-4 text-[16px] font-semibold text-white active:scale-[.98]">Film walk-around</button>
+      <button onClick={onSkip} className="mt-2 w-full py-2.5 text-[14px] text-white/50 hover:text-white">Skip, get my key</button>
+    </div>
+  );
+}
+
+function reportTitle(r: ConditionReport) {
+  if (r.damages.length > 1) return `${r.damages.length} damages noted`;
+  if (r.damages.length === 1) return `${r.damages[0].type[0].toUpperCase() + r.damages[0].type.slice(1)} noted`;
+  return r.sidesCovered.length ? "No new damage" : "Video not checked";
+}
+
+/** Saved condition report, shared by the scripted and the live version. */
+export function ConditionReportView({ report, onDone }: { report: ConditionReport; onDone: () => void }) {
+  return (
+    <Screen className="bg-paper text-ink" footer={<Btn onClick={onDone}>Get my key</Btn>}>
+      <Header title={reportTitle(report)} sub={`${report.car} · spot ${report.spot} · condition saved to your rental`} />
       <div className="space-y-3 px-5">
         {report.damages.map((d) => (
           <Card key={d.id} className="overflow-hidden p-0">
@@ -1538,7 +1521,7 @@ function PriceSheet({ summary, extra, onClose }: { summary: PreparedBooking["sum
           ))}
           {extra && extra.amount > 0 && (
             <div>
-              <p className="mb-1.5 text-[15px] font-semibold">At check-in</p>
+              <p className="mb-1.5 text-[15px] font-semibold">Upgrade on the lot</p>
               <div className="flex justify-between gap-3 py-0.5 text-[14px]"><span className="text-ink-2">{extra.label}</span><span className="font-medium tabular-nums">{eur(extra.amount)}</span></div>
             </div>
           )}
@@ -1548,8 +1531,8 @@ function PriceSheet({ summary, extra, onClose }: { summary: PreparedBooking["sum
           <span className="text-[22px] font-black tabular-nums">{eur(total)}</span>
         </div>
         <div className="mt-3 space-y-1.5 rounded-2xl bg-paper p-3 text-[13px] text-ink-2">
-          <p className="flex gap-2"><CreditCard size={14} className="mt-0.5 shrink-0" /> Charged at check-in, when you take the car. Nothing is charged when you book.</p>
-          <p className="flex gap-2"><Lock size={14} className="mt-0.5 shrink-0" /> Refundable deposit held on your card at check-in, released after return.</p>
+          <p className="flex gap-2"><CreditCard size={14} className="mt-0.5 shrink-0" /> Charged when you book. A lot upgrade is charged when you take the car.</p>
+          <p className="flex gap-2"><Lock size={14} className="mt-0.5 shrink-0" /> Refundable deposit held on your card at pickup, released after return.</p>
           <p className="flex gap-2"><Clock size={14} className="mt-0.5 shrink-0" /> Free cancellation until 24h before pickup.</p>
         </div>
       </div>
@@ -1557,14 +1540,16 @@ function PriceSheet({ summary, extra, onClose }: { summary: PreparedBooking["sum
   );
 }
 
-// ---------------------------------------------------------------- Payment at check-in
-function PaymentSheet({ b, car, days, onCancel, onPaid }: { b: PreparedBooking; car: LotCar; days: number; onCancel: () => void; onPaid: () => void }) {
+// ---------------------------------------------------------------- Payment: at booking (the rental), or on the lot (only an upgrade's difference)
+function PaymentSheet({ b, upgrade, onCancel, onPaid }: { b: PreparedBooking; upgrade?: { car: LotCar; days: number }; onCancel: () => void; onPaid: () => void }) {
   const [phase, setPhase] = useState<"confirm" | "auth" | "transfer" | "done">("confirm");
   const [shown, setShown] = useState(0);
   const [details, setDetails] = useState(false);
-  const extra = car.extraPerDay * days;
-  const amount = Math.round((totalOf(b.summary.total_price) + extra) * 100) / 100;
-  const deposit = car.extraPerDay > 20 ? 800 : 500;
+  const car = upgrade?.car;
+  const days = upgrade?.days ?? 0;
+  const extra = car ? car.extraPerDay * days : 0;
+  const amount = Math.round((car ? extra : totalOf(b.summary.total_price)) * 100) / 100;
+  const deposit = car && car.extraPerDay > 20 ? 800 : 500;
 
   function pay() {
     setPhase("auth");
@@ -1582,21 +1567,27 @@ function PaymentSheet({ b, car, days, onCancel, onPaid }: { b: PreparedBooking; 
 
   return (
     <div className="absolute inset-0 z-30 flex flex-col justify-end bg-black/45">
-      {details && <PriceSheet summary={b.summary} extra={extra ? { label: `${car.title} instead of your class, ${days} days`, amount: extra } : undefined} onClose={() => setDetails(false)} />}
+      {details && <PriceSheet summary={b.summary} extra={car && extra ? { label: `${car.title} instead of your class, ${days} days`, amount: extra } : undefined} onClose={() => setDetails(false)} />}
       <div className="sheet rounded-t-[28px] bg-white px-5 pb-8 pt-3 text-ink">
         <div className="mx-auto mb-4 h-1 w-10 rounded-full bg-ink/15" />
         {phase === "confirm" && (
           <>
             <div className="flex items-center justify-between">
-              <p className="text-[18px] font-black uppercase tracking-tight">Check in &amp; pay</p>
+              <p className="text-[18px] font-black uppercase tracking-tight">{car ? "Pay for the upgrade" : "Pay & book"}</p>
               <button onClick={onCancel} aria-label="Close" className="rounded-full bg-ink/5 p-1.5 hover:bg-ink/10"><X size={16} /></button>
             </div>
             <div className="mt-4 space-y-2 text-[14px]">
-              <div className="flex justify-between"><span className="text-ink-2">{car.title} · spot {car.spot}</span><span className="font-medium">{days} days</span></div>
-              <div className="flex justify-between"><span className="text-ink-2">Your rental</span><span className="font-medium tabular-nums">{eur(totalOf(b.summary.total_price))}</span></div>
-              {extra > 0 && <div className="flex justify-between"><span className="text-ink-2">Upgrade on the lot</span><span className="font-medium tabular-nums">{eur(extra)}</span></div>}
+              {car ? (
+                <>
+                  <div className="flex justify-between"><span className="text-ink-2">{car.title} · spot {car.spot}</span><span className="font-medium">{days} days</span></div>
+                  <div className="flex justify-between"><span className="text-ink-2">Your rental</span><span className="font-medium text-emerald-700">Already paid</span></div>
+                  <div className="flex justify-between"><span className="text-ink-2">Upgrade on the lot</span><span className="font-medium tabular-nums">{eur(extra)}</span></div>
+                </>
+              ) : (
+                <div className="flex justify-between"><span className="text-ink-2">Your rental · {b.summary.pickup_location}</span><span className="font-medium tabular-nums">{eur(amount)}</span></div>
+              )}
               <div className="flex justify-between border-t border-ink/10 pt-2 text-[16px]"><span className="font-bold">Pay now</span><span className="font-black tabular-nums">{eur(amount)}</span></div>
-              <div className="flex justify-between text-[13px]"><span className="text-ink-2">Deposit (held, not charged)</span><span className="tabular-nums text-ink-2">{eur(deposit)}</span></div>
+              <div className="flex justify-between text-[13px]"><span className="text-ink-2">{car ? "Deposit (held, not charged)" : "Deposit, held at pickup"}</span><span className="tabular-nums text-ink-2">{eur(deposit)}</span></div>
             </div>
             <button onClick={() => setDetails(true)} className="mt-2 flex items-center gap-1 text-[13px] font-semibold text-ink-2 hover:text-ink"><Receipt size={13} /> See price details</button>
             <div className="mt-4 flex items-center gap-3 rounded-2xl border border-ink/10 p-3">
@@ -1635,8 +1626,8 @@ function PaymentSheet({ b, car, days, onCancel, onPaid }: { b: PreparedBooking; 
           <div className="flex flex-col items-center py-4 text-center">
             <span className="fade-up flex h-16 w-16 items-center justify-center rounded-full bg-emerald-500 text-white shadow-[0_8px_24px_-6px_rgba(16,185,129,.6)]"><Check size={32} strokeWidth={3} /></span>
             <p className="mt-3 text-[22px] font-black uppercase">Paid {eur(amount)}</p>
-            <p className="mt-1 text-[13px] text-ink-2">Visa •••• 4417 · {eur(deposit)} deposit on hold until you return the car</p>
-            <div className="mt-5 w-full"><Btn onClick={onPaid}>Get my key</Btn></div>
+            <p className="mt-1 text-[13px] text-ink-2">{car ? `Visa •••• 4417 · ${eur(deposit)} deposit on hold until you return the car` : "Visa •••• 4417 · free cancellation until 24h before pickup"}</p>
+            <div className="mt-5 w-full"><Btn onClick={onPaid}>{car ? "Take this car" : "Finish booking"}</Btn></div>
           </div>
         )}
       </div>

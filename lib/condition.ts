@@ -4,14 +4,26 @@
 
 export type Damage = {
   id: string;
-  type: "dent" | "scratch" | "chip";
+  type: "dent" | "scratch" | "chip" | "crack";
   location: string;
+  side?: Side; // set by the live analysis: which side of the car it was seen on
   severity: "minor" | "moderate";
   atSecond: number;
   box: { x: number; y: number; w: number; h: number }; // normalized to the video frame
   snapshot: string;
   status: "new" | "already-known";
 };
+
+// ---- Live analysis (lib/vision.ts runs it on the server, components/walkaround-live.tsx in the browser)
+export type Side = "front" | "driver" | "rear" | "passenger";
+export const SIDE_LABEL: Record<Side, string> = { front: "Front", driver: "Driver side", rear: "Rear", passenger: "Passenger side" };
+export const SIDE_ORDER: Side[] = ["front", "driver", "rear", "passenger"];
+
+/** One damage the model saw in one frame. box is normalized to the frame, like Damage.box. */
+export type FrameDamage = { type: Damage["type"]; part: string; severity: Damage["severity"]; confidence: number; box: Damage["box"] };
+export type FrameResult = { side: Side | "none"; damages: FrameDamage[]; ms: number; model: string; error?: string };
+/** A frame with damage in it, sent back to the server for the final report. image = JPEG data URL. */
+export type Candidate = FrameDamage & { t: number; side: Side | "none"; image: string };
 
 export type ConditionReport = {
   reportId: string;

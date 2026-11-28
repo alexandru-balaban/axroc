@@ -23,7 +23,8 @@ function hoursText(oh: any): string {
 const usable = (title: string) => !/\(from |military|privato|private/i.test(title);
 
 export async function branchesFor(query: string, trace?: TraceStep[]): Promise<Candidate[]> {
-  const s = await callTool<any>("SuggestLocations", { query, language: LANG }, trace, `Search “${query}”`);
+  const s = await callTool<any>("SuggestLocations", { query, language: LANG }, trace, `Looking up SIXT branches near ${query}`,
+    (r: any) => { const n = (r.suggestions ?? []).filter((x: any) => x.location?.is_sixt_branch).length; return n ? `${n} branch${n > 1 ? "es" : ""} found` : "No SIXT branch with that name"; });
   return (s.suggestions ?? [])
     .map((x: any) => x.location)
     .filter((l: any) => l?.is_sixt_branch && usable(l.title))
@@ -90,6 +91,8 @@ Mention a time only if "time" is given below. reason = one short sentence (max 1
     }),
   );
   const c = res && cands.find((x) => x.id === res.location_id);
+  const chosen = c && res?.reason ? c : rule.c;
+  opts.trace?.push({ tool: c && res?.reason ? "AI" : "rules", kind: c && res?.reason ? "ai" : "rule", summary: `Choosing the best ${purpose} branch`, detail: `${chosen.title}: ${c && res?.reason ? res.reason : rule.reason}`, ms: 0, ok: true });
   return c && res?.reason ? { branch: strip(c), reason: res.reason, exact: false } : { branch: strip(rule.c), reason: rule.reason, exact: false };
 }
 

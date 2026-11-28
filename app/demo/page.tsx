@@ -1,10 +1,10 @@
 "use client";
 import { useState } from "react";
 import { Phone } from "@/components/ui";
-import { Welcome, Voice, TripConfirm, GoogleChooser, GoogleConsent, Scan, BookingScreen, Confirmed, Lot, Pinned, Key } from "@/components/screens";
+import { Welcome, Voice, TripConfirm, GoogleChooser, GoogleConsent, Scan, BookingScreen, Confirmed, Lot, Pinned, Key, WalkAround } from "@/components/screens";
 import type { Trip, PreparedBooking, LotCar } from "@/lib/types";
 
-type Step = "welcome" | "voice" | "trip" | "google" | "consent" | "scan" | "book" | "confirmed" | "checkin" | "pinned" | "arrived" | "key";
+type Step = "welcome" | "voice" | "trip" | "google" | "consent" | "scan" | "book" | "confirmed" | "checkin" | "pinned" | "arrived" | "key" | "walk";
 
 export default function Demo() {
   const [step, setStep] = useState<Step>("welcome");
@@ -14,15 +14,16 @@ export default function Demo() {
   const [reservationId, setReservationId] = useState("");
   const [pinned, setPinned] = useState<LotCar | null>(null);
   const [car, setCar] = useState<LotCar | null>(null);
+  const [recorded, setRecorded] = useState(false);
 
   const skip =
     step === "confirmed" ? { label: "jump to 24h before pickup", to: "checkin" as Step }
     : step === "pinned" ? { label: "jump to landing", to: "arrived" as Step }
-    : step === "key" ? { label: "start over", to: "welcome" as Step }
+    : step === "key" && recorded ? { label: "start over", to: "welcome" as Step }
     : null;
 
   return (
-    <Phone dark={step === "welcome" || step === "key"} onSkip={skip ? () => setStep(skip.to) : undefined} skipLabel={skip?.label}>
+    <Phone dark={step === "welcome" || step === "key" || step === "walk"} onSkip={skip ? () => setStep(skip.to) : undefined} skipLabel={skip?.label}>
       {step === "welcome" && <Welcome onVoice={() => setStep("voice")} onGmail={() => { setTranscript(""); setStep("google"); }} />}
       {step === "voice" && <Voice onDone={(t, said) => { setTrip(t); setTranscript(said); setStep("trip"); }} />}
       {step === "trip" && trip && <TripConfirm trip={trip} transcript={transcript} onDone={(t) => { setTrip(t); setStep("book"); }} />}
@@ -36,7 +37,8 @@ export default function Demo() {
       {step === "checkin" && trip && booking && <Lot trip={trip} b={booking} mode="checkin" onTake={(c) => { setPinned(c); setStep("pinned"); }} />}
       {step === "pinned" && pinned && <Pinned car={pinned} onNext={() => setStep("arrived")} />}
       {step === "arrived" && trip && booking && <Lot trip={trip} b={booking} mode="arrived" pinned={pinned} onTake={(c) => { setCar(c); setStep("key"); }} />}
-      {step === "key" && car && <Key car={car} reservationId={reservationId} />}
+      {step === "key" && car && <Key key={String(recorded)} car={car} reservationId={reservationId} recorded={recorded} onWalkAround={() => setStep("walk")} />}
+      {step === "walk" && car && <WalkAround car={car} reservationId={reservationId} onDone={() => { setRecorded(true); setStep("key"); }} />}
     </Phone>
   );
 }

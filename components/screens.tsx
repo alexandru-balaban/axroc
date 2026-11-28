@@ -3,13 +3,14 @@ import { useEffect, useRef, useState } from "react";
 import {
   Plane, Home, Ticket, Mail, EyeOff, Check, Loader2, Sparkles, Users, Briefcase, MapPin, Baby, Shield, Fuel, Lock, LockOpen,
   Smartphone, Clock, CircleAlert, UserRound, Info, ChevronDown, ChevronRight, Gauge, Navigation, UserPlus, Pin,
-  Mic, Keyboard, Square, Pencil, CalendarPlus, TrendingUp, History,
+  Mic, Keyboard, Square, Pencil, CalendarPlus, TrendingUp, History, Video, ShieldCheck, ScanSearch, Upload,
 } from "lucide-react";
 import { Header, Btn, SourceChip, Card, Screen, GoogleG, fmtDate } from "./ui";
 import { CarTop } from "./car";
 import { LotMap } from "./lotmap";
 import type { Trip, PreparedBooking, LotCar, AddOnChoice, PrepareOptions } from "@/lib/types";
 import { EXAMPLE_TRANSCRIPT } from "@/lib/voice-example";
+import { DEMO_DAMAGES, type ConditionReport } from "@/lib/condition";
 import type { ClassifiedEmail } from "@/lib/vacation-filter";
 
 const USER = { name: "Andrei Ionescu", email: "andrei.ionescu.demo@example.com" };
@@ -943,8 +944,9 @@ export function Pinned({ car, onNext }: { car: LotCar; onNext: () => void }) {
 }
 
 // ---------------------------------------------------------------- Wallet key + unlock
-export function Key({ car, reservationId }: { car: LotCar; reservationId: string }) {
-  const [unlocked, setUnlocked] = useState(false);
+export function Key({ car, reservationId, recorded, onWalkAround }: { car: LotCar; reservationId: string; recorded?: boolean; onWalkAround?: () => void }) {
+  const [unlocked, setUnlocked] = useState(!!recorded);
+  const [skipped, setSkipped] = useState(false);
   return (
     <div className="flex h-full flex-col px-5">
       <p className="pt-1 text-[28px] font-bold">Wallet</p>
@@ -974,9 +976,23 @@ export function Key({ car, reservationId }: { car: LotCar; reservationId: string
           {unlocked ? <LockOpen size={44} /> : <Lock size={44} />}
         </button>
         {unlocked ? (
-          <div className="fade-up">
+          <div className="fade-up w-full">
             <p className="text-[20px] font-bold">Unlocked</p>
-            <p className="mt-1 text-[13px] leading-snug text-white/60">Enjoy the trip. To return, park in any SIXT spot and walk away. We&apos;ll handle the rest.</p>
+            {recorded || skipped ? (
+              <>
+                {recorded && <p className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-emerald-500/15 px-3 py-1 text-[12px] font-semibold text-emerald-300"><ShieldCheck size={13} /> Car condition saved</p>}
+                <p className="mt-2 text-[13px] leading-snug text-white/60">Enjoy the trip. To return, park in any SIXT spot and walk away. We&apos;ll handle the rest.</p>
+              </>
+            ) : (
+              <div className="mt-4 rounded-2xl bg-white/[.07] p-4 text-left">
+                <p className="flex items-center gap-2 text-[15px] font-bold"><Video size={17} className="text-sixt" /> Walk around your car?</p>
+                <p className="mt-1 text-[12.5px] leading-snug text-white/60">Film a 20-second circle around it. Any dent or scratch goes on record before you drive, so it&apos;s never charged to you.</p>
+                <div className="mt-3 flex gap-2">
+                  <button onClick={onWalkAround} className="flex-1 rounded-xl bg-sixt py-2.5 text-[13px] font-semibold text-white">Film walk-around</button>
+                  <button onClick={() => setSkipped(true)} className="rounded-xl px-3 py-2.5 text-[13px] text-white/50 hover:text-white">Skip</button>
+                </div>
+              </div>
+            )}
           </div>
         ) : (
           <>
@@ -986,5 +1002,134 @@ export function Key({ car, reservationId }: { car: LotCar; reservationId: string
         )}
       </div>
     </div>
+  );
+}
+
+// ---------------------------------------------------------------- Walk-around video → condition report
+const SIDES: { from: number; to: number; label: string }[] = [
+  { from: 0, to: 3, label: "Front" },
+  { from: 3, to: 8, label: "Driver side" },
+  { from: 8, to: 12, label: "Rear" },
+  { from: 12, to: 18, label: "Passenger side" },
+  { from: 18, to: 99, label: "Front" },
+];
+
+export function WalkAround({ car, reservationId, onDone }: { car: LotCar; reservationId: string; onDone: () => void }) {
+  const [phase, setPhase] = useState<"record" | "upload" | "analyze" | "report">("record");
+  const [t, setT] = useState(0);
+  const [progress, setProgress] = useState(0);
+  const [report, setReport] = useState<ConditionReport | null>(null);
+  const reportReq = useRef<Promise<ConditionReport> | null>(null);
+  const dent = DEMO_DAMAGES[0];
+  const showBox = t >= dent.atSecond - 0.6 && t <= dent.atSecond + 1.2;
+  const side = SIDES.find((x) => t >= x.from && t < x.to)?.label ?? "";
+  const seen = new Set(SIDES.filter((x) => t >= x.from + 1).map((x) => x.label));
+
+  function finish() {
+    setPhase("upload");
+    reportReq.current = fetch("/api/condition", { method: "POST", body: JSON.stringify({ reservationId, car: car.title, spot: car.spot }) }).then((r) => r.json());
+    let p = 0;
+    const iv = setInterval(() => {
+      p += 7;
+      setProgress(Math.min(100, p));
+      if (p >= 100) {
+        clearInterval(iv);
+        setPhase("analyze");
+        Promise.all([reportReq.current, new Promise((r) => setTimeout(r, 2200))]).then(([rep]) => { setReport(rep as ConditionReport); setPhase("report"); });
+      }
+    }, 90);
+  }
+
+  if (phase === "record")
+    return (
+      <div className="relative h-full overflow-hidden bg-black text-white">
+        {/* video and damage box share one 9:16 frame, so the box stays on the dent however the phone crops it */}
+        <div className="absolute left-1/2 top-0 h-full aspect-[9/16] -translate-x-1/2">
+          <video src="/walkaround/car-walkaround.mp4" autoPlay muted playsInline onTimeUpdate={(e) => setT(e.currentTarget.currentTime)} onEnded={finish} className="absolute inset-0 h-full w-full" />
+          {showBox && (
+            <div className="fade-up absolute rounded-lg border-[3px] border-sixt shadow-[0_0_0_9999px_rgba(0,0,0,.25)]" style={{ left: `${dent.box.x * 100}%`, top: `${dent.box.y * 100}%`, width: `${dent.box.w * 100}%`, height: `${dent.box.h * 100}%` }}>
+              <span className="absolute -top-8 left-0 whitespace-nowrap rounded-md bg-sixt px-2 py-1 text-[12px] font-bold">Dent detected</span>
+            </div>
+          )}
+        </div>
+        {/* recording chrome */}
+        <div className="absolute inset-x-0 top-0 flex items-center justify-between bg-gradient-to-b from-black/60 to-transparent px-5 pb-6 pt-2 text-[12px] font-semibold">
+          <span className="flex items-center gap-1.5 rounded-full bg-red-600 px-2.5 py-1"><span className="h-2 w-2 animate-pulse rounded-full bg-white" /> REC 0:{String(Math.floor(t)).padStart(2, "0")}</span>
+          <span className="rounded-full bg-black/50 px-2.5 py-1">{car.title} · {car.spot}</span>
+        </div>
+        <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/75 to-transparent px-5 pb-8 pt-10">
+          <p className="text-center text-[15px] font-semibold">{showBox ? "Hold still… got it" : `Walk slowly around the car · ${side}`}</p>
+          <div className="mt-3 flex justify-center gap-1.5">
+            {["Front", "Driver side", "Rear", "Passenger side"].map((l) => (
+              <span key={l} className={`flex items-center gap-1 rounded-full px-2 py-1 text-[10.5px] font-semibold transition ${seen.has(l) ? "bg-emerald-500 text-white" : "bg-white/15 text-white/70"}`}>
+                {seen.has(l) && <Check size={11} strokeWidth={3} />}{l}
+              </span>
+            ))}
+          </div>
+          <button onClick={finish} className="mx-auto mt-4 flex h-14 w-14 items-center justify-center rounded-full border-4 border-white" aria-label="Stop recording">
+            <span className="h-5 w-5 rounded-[5px] bg-red-600" />
+          </button>
+        </div>
+      </div>
+    );
+
+  if (phase !== "report" || !report)
+    return (
+      <div className="flex h-full flex-col items-center justify-center gap-5 bg-paper px-8 text-center text-ink">
+        {phase === "upload" ? (
+          <>
+            <span className="flex h-16 w-16 items-center justify-center rounded-full bg-sixt/10 text-sixt"><Upload size={28} /></span>
+            <p className="text-[18px] font-bold">Uploading your video</p>
+            <div className="h-2 w-full overflow-hidden rounded-full bg-ink/10"><div className="h-full rounded-full bg-sixt transition-all" style={{ width: `${progress}%` }} /></div>
+            <p className="text-[12px] text-ink/50">22 seconds · {Math.round(4.4 * progress) / 100} of 4.4 MB</p>
+          </>
+        ) : (
+          <>
+            <span className="flex h-16 w-16 items-center justify-center rounded-full bg-sixt/10 text-sixt"><ScanSearch size={28} className="animate-pulse" /></span>
+            <p className="text-[18px] font-bold">Checking every panel</p>
+            <div className="w-full space-y-2 text-left text-[13px]">
+              {["Front", "Driver side", "Rear", "Passenger side"].map((l, i) => (
+                <p key={l} className="fade-up flex items-center justify-between rounded-xl bg-white px-3 py-2 shadow-[0_1px_3px_rgba(0,0,0,.06)]" style={{ animationDelay: `${i * 0.35}s` }}>
+                  {l}
+                  {l === "Passenger side" ? <span className="text-[11.5px] font-semibold text-sixt">1 dent</span> : <Check size={15} className="text-emerald-600" />}
+                </p>
+              ))}
+            </div>
+          </>
+        )}
+      </div>
+    );
+
+  return (
+    <Screen className="bg-paper text-ink" footer={<Btn onClick={onDone}>Start driving</Btn>}>
+      <Header title="Dent noted" sub={`${report.car} · spot ${report.spot} · condition saved to your rental`} kicker="Walk-around" />
+      <div className="space-y-3 px-5">
+        {report.damages.map((d) => (
+          <Card key={d.id} className="overflow-hidden p-0">
+            <div className="relative aspect-[4/3] overflow-hidden bg-black">
+              {/* full 9:16 snapshot with the box inside it, shifted so the damage sits in the middle of the 4:3 window */}
+              <div className="absolute inset-x-0 top-0 aspect-[9/16]" style={{ transform: `translateY(-${Math.max(0, (d.box.y + d.box.h / 2 - 0.75 / (16 / 9) / 2) * 100)}%)` }}>
+                <img src={d.snapshot} alt={`${d.type} on ${d.location}`} className="absolute inset-0 h-full w-full" />
+                <div className="absolute rounded-md border-[3px] border-sixt" style={{ left: `${d.box.x * 100}%`, top: `${d.box.y * 100}%`, width: `${d.box.w * 100}%`, height: `${d.box.h * 100}%` }} />
+              </div>
+              <span className="absolute left-3 top-3 rounded-md bg-sixt px-2 py-1 text-[11px] font-bold uppercase text-white">{d.type} · {d.severity}</span>
+              <span className="absolute bottom-3 right-3 rounded-md bg-black/60 px-2 py-1 font-mono text-[11px] text-white">0:{String(d.atSecond).padStart(2, "0")}</span>
+            </div>
+            <div className="p-4">
+              <p className="text-[15px] font-bold">{d.type[0].toUpperCase() + d.type.slice(1)} · {d.location}</p>
+              <p className="mt-1 text-[12.5px] text-ink/55">Saved with a photo and the moment in your video.</p>
+            </div>
+          </Card>
+        ))}
+        <div className="flex gap-2.5 rounded-2xl bg-emerald-50 p-3.5 text-[13px] leading-snug text-emerald-900">
+          <ShieldCheck size={18} className="mt-0.5 shrink-0 text-emerald-600" /> {report.responsibility}
+        </div>
+        <Card className="space-y-2 text-[12.5px]">
+          <div className="flex justify-between"><span className="text-ink/45">Sides covered</span><span className="font-semibold">{report.sidesCovered.length} of 4</span></div>
+          <div className="flex justify-between"><span className="text-ink/45">New damage found</span><span className="font-semibold">{report.damages.length}</span></div>
+          <div className="flex justify-between"><span className="text-ink/45">Report</span><span className="font-mono">{report.reportId}</span></div>
+        </Card>
+      </div>
+    </Screen>
   );
 }

@@ -7,6 +7,7 @@
 3. **24h check-in:** see the cars expected on the lot and pin a favourite, like choosing a plane seat.
 4. **On the lot:** "The DS 4 you saw isn't here", so pick from the cars that are actually there. The AI explains how each one fits your group.
 5. **Phone key:** the key lands in your wallet. Walk up, tap, unlocked.
+6. **Walk-around video:** after unlocking, film a 20-second circle around the car. Damage (in the demo: a dent on the rear bumper) is saved to the car's condition record with a photo and timestamp, so it's never charged to you. Demo clip: `public/walkaround/`, report: `lib/condition.ts`.
 
 ## Run it
 

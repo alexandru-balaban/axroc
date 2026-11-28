@@ -30,7 +30,11 @@ export function buildLot(trip: Trip, booked: Offer, offers: Offer[]): { cars: Lo
   const sameClass = offers.filter((o) => o.group_type === booked.group_type && o.title !== booked.title).slice(0, 2);
   const others = offers.filter((o) => o.group_type !== booked.group_type).slice(0, 3);
 
-  const fromOffers: Omit<LotCar, "spot" | "color" | "fuel" | "body">[] = [
+  // The demo walk-around video is of a black BMW i4 on this lot, so it is always parked here.
+  const demoCar = { title: "BMW i4", passengers: 5, bags: 4, transmission: "automatic", fits: fitsGroup(5, 4), sameClass: false, extraPerDay: 0, tag: "Included", color: "#1a1a1a" };
+
+  const fromOffers: (Omit<LotCar, "spot" | "color" | "fuel" | "body"> & { color?: string })[] = [
+    demoCar,
     ...sameClass.map((o) => ({ title: o.title, passengers: o.passengers_count, bags: o.bags_count, transmission: o.transmission_type, image: o.image, fits: fitsGroup(o.passengers_count, o.bags_count), sameClass: true, extraPerDay: 0, tag: "Included" })),
     ...others.map((o) => {
       const diff = Math.max(0, Math.round(o.price_per_day.display_amount.value - bookedPerDay));
@@ -50,7 +54,7 @@ export function buildLot(trip: Trip, booked: Offer, offers: Offer[]): { cars: Lo
   const cars: LotCar[] = fromOffers.slice(0, 10).map((c, i) => ({
     ...c,
     spot: spots[order[i]],
-    color: COLORS[i % COLORS.length],
+    color: c.color ?? COLORS[i % COLORS.length],
     fuel: 70 + ((i * 37) % 31),
     body: bodyOf(c.title),
   }));

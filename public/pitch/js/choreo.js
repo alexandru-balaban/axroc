@@ -87,7 +87,10 @@
     { cam: [0, 2.2], light: [0, 1.2], tag: [1.7, 2.3] },
     { cam: [0, 1.6] }
   ];
-  var JUMP = 0.9;
+  // global tempo: every transition plays at 55 % of its authored length
+  var SPEED = 0.55;
+  TRACKS.forEach(function (tr) { if (!tr) return; for (var k in tr) { if (k === 'cap') tr[k] *= SPEED; else { tr[k][0] *= SPEED; tr[k][1] *= SPEED; } } });
+  var JUMP = 0.6;
 
   function trackFor(tracks, k) { return (tracks && tracks[k]) || [0, tracks ? 1.6 : JUMP, 'io']; }
   function durationOf(tracks) { var d = 0, k; for (k in tracks) if (k !== 'cap') d = Math.max(d, tracks[k][1]); return d; }

@@ -14,11 +14,11 @@ body.sixt-deck{background:#000;color:#fff;font-family:var(--font-sans)}
 .sixt-deck .slide.is-prev{transform:none!important}
 .sixt-deck .slide p,.sixt-deck .slide h1,.sixt-deck .slide h2,.sixt-deck .slide h3{margin:0}
 .sixt-deck .cap{opacity:0;transform:translateY(28px);
-  transition:opacity .6s var(--ease) calc(var(--i,0) * 80ms),transform .9s var(--ease) calc(var(--i,0) * 80ms)}
+  transition:opacity .4s var(--ease) calc(var(--i,0) * 55ms),transform .55s var(--ease) calc(var(--i,0) * 55ms)}
 .sixt-deck .slide.cap-in .cap{opacity:1;transform:none}
 body.no-anim .cap,body.no-anim .slide{transition:none!important}
 
-.scrim{position:absolute;pointer-events:none;opacity:0;transition:opacity .9s ease}
+.scrim{position:absolute;pointer-events:none;opacity:0;transition:opacity .5s ease}
 .slide.cap-in .scrim{opacity:1}
 .scrim-left{left:0;top:0;bottom:0;width:1080px;background:linear-gradient(90deg,rgba(5,5,5,.9) 0%,rgba(5,5,5,.62) 48%,rgba(5,5,5,0) 100%)}
 .scrim-right{right:0;top:0;bottom:0;width:1120px;background:linear-gradient(270deg,rgba(5,5,5,.92) 0%,rgba(5,5,5,.65) 50%,rgba(5,5,5,0) 100%)}

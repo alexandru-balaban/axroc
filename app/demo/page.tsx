@@ -16,7 +16,7 @@ export default function Demo() {
 
   const skip =
     step === "confirmed" ? { label: "jump to 24h before pickup", to: "checkin" as Step }
-    : step === "pinned" ? { label: "jump to landing at Venice", to: "arrived" as Step }
+    : step === "pinned" ? { label: "jump to landing in Rome", to: "arrived" as Step }
     : null;
 
   return (

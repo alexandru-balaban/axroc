@@ -1,9 +1,9 @@
 "use client";
 import { useEffect, useState } from "react";
-import { Plane, Home, Ticket, Check, Loader2, Sparkles, Users, Briefcase, MapPin, Baby, Shield, Fuel, Lock, LockOpen, Smartphone, Clock, CircleAlert } from "lucide-react";
+import { Plane, Home, Ticket, Mail, EyeOff, Check, Loader2, Sparkles, Users, Briefcase, MapPin, Baby, Shield, Fuel, Lock, LockOpen, Smartphone, Clock, CircleAlert } from "lucide-react";
 import { Header, Btn, SourceChip, Card, fmtDate } from "./ui";
 import type { Trip, PreparedBooking, LotCar } from "@/lib/types";
-import type { Email } from "@/lib/inbox";
+import type { ClassifiedEmail } from "@/lib/vacation-filter";
 
 // ---------------------------------------------------------------- Welcome
 export function Welcome({ onNext }: { onNext: () => void }) {
@@ -62,10 +62,11 @@ export function Consent({ onAllow, onBack }: { onAllow: () => void; onBack: () =
 const Mail2 = () => <Plane size={18} className="shrink-0 text-ink/50" />;
 
 // ---------------------------------------------------------------- Scan inbox → trip
-const iconFor = { plane: Plane, home: Home, ticket: Ticket };
+const iconFor = { plane: Plane, home: Home, ticket: Ticket, mail: Mail };
+const skipLabel: Record<string, string> = { work: "Work", newsletter: "Newsletter", spam: "Spam", finance: "Finance", other: "Not travel" };
 
 export function Scan({ onDone }: { onDone: (trip: Trip) => void }) {
-  const [emails, setEmails] = useState<Email[]>([]);
+  const [emails, setEmails] = useState<ClassifiedEmail[]>([]);
   const [shown, setShown] = useState(0);
   const [trip, setTrip] = useState<Trip | null>(null);
   const [rows, setRows] = useState(0);
@@ -76,10 +77,10 @@ export function Scan({ onDone }: { onDone: (trip: Trip) => void }) {
   }, []);
   useEffect(() => {
     if (shown < emails.length) {
-      const t = setTimeout(() => setShown((s) => s + 1), 450);
+      const t = setTimeout(() => setShown((s) => s + 1), emails[shown]?.vacation.match ? 420 : 160);
       return () => clearTimeout(t);
     }
-  }, [shown, emails.length]);
+  }, [shown, emails]);
   const lines = trip ? tripLines(trip) : [];
   useEffect(() => {
     if (trip && shown >= emails.length && emails.length && rows < lines.length) {
@@ -91,12 +92,22 @@ export function Scan({ onDone }: { onDone: (trip: Trip) => void }) {
   const done = trip && rows >= lines.length && lines.length > 0;
   return (
     <div className="flex h-full flex-col">
-      <Header title="Reading your trip" sub="Travel confirmations in your inbox" />
+      <Header title="Reading your trip" sub="Only travel confirmations are read. Everything else stays private." />
       <div className="space-y-2 px-5">
         {emails.slice(0, shown).map((e) => {
-          const I = iconFor[e.icon];
+          const I = iconFor[e.icon] ?? Mail;
+          if (!e.vacation.match) {
+            if (shown >= emails.length) return null; // collapsed into the summary line below
+            return (
+              <div key={e.id} className="fade-up flex items-center gap-2 px-3 text-xs text-ink/35">
+                <EyeOff size={12} className="shrink-0" />
+                <p className="min-w-0 truncate">{e.subject}</p>
+                <span className="ml-auto shrink-0">{skipLabel[e.vacation.category] ?? "Skipped"}</span>
+              </div>
+            );
+          }
           return (
-            <div key={e.id} className="fade-up flex items-center gap-3 rounded-xl bg-white px-3 py-2.5 text-sm shadow-sm">
+            <div key={e.id} className="fade-up flex items-center gap-3 rounded-xl bg-white px-3 py-2.5 text-sm shadow-sm" title={e.vacation.reasons.join("\n")}>
               <I size={16} className="shrink-0 text-sixt" />
               <div className="min-w-0">
                 <p className="truncate font-medium">{e.subject}</p>
@@ -106,7 +117,8 @@ export function Scan({ onDone }: { onDone: (trip: Trip) => void }) {
             </div>
           );
         })}
-        {shown < emails.length && <p className="flex items-center gap-2 py-2 text-sm text-ink/50"><Loader2 size={14} className="animate-spin" /> Scanning…</p>}
+        {shown < emails.length && <p className="flex items-center gap-2 py-2 text-sm text-ink/50"><Loader2 size={14} className="animate-spin" /> Scanning {shown + 1} of {emails.length}…</p>}
+        {emails.length > 0 && shown >= emails.length && <SkippedSummary emails={emails} />}
       </div>
       {rows > 0 && (
         <div className="mt-4 px-5">
@@ -126,6 +138,19 @@ export function Scan({ onDone }: { onDone: (trip: Trip) => void }) {
       )}
       <div className="mt-auto p-5">{done && <Btn onClick={() => onDone(trip!)}>Looks right</Btn>}</div>
     </div>
+  );
+}
+
+function SkippedSummary({ emails }: { emails: ClassifiedEmail[] }) {
+  const skipped = emails.filter((e) => !e.vacation.match);
+  if (!skipped.length) return null;
+  const counts = Object.entries(
+    skipped.reduce<Record<string, number>>((m, e) => ({ ...m, [e.vacation.category]: (m[e.vacation.category] ?? 0) + 1 }), {}),
+  ).map(([c, n]) => `${n} ${(skipLabel[c] ?? c).toLowerCase()}`);
+  return (
+    <p className="fade-up flex items-center gap-2 px-1 pt-1 text-xs text-ink/45">
+      <EyeOff size={12} className="shrink-0" /> {skipped.length} other emails not read ({counts.join(", ")})
+    </p>
   );
 }
 
@@ -441,7 +466,7 @@ export function Key({ car, reservationId }: { car: LotCar; reservationId: string
         {unlocked ? (
           <div className="fade-up">
             <p className="text-xl font-bold">Unlocked</p>
-            <p className="mt-1 text-sm text-white/60">Have a great trip to Cortina. Return at the same spot. Park, walk away, we&apos;ll do the rest.</p>
+            <p className="mt-1 text-sm text-white/60">Have a great trip to Rome. Return at the same spot. Park, walk away, we&apos;ll do the rest.</p>
           </div>
         ) : (
           <p className="flex items-center gap-2 text-sm text-white/70"><Smartphone size={16} /> Walk to {car.spot} and hold your phone near the door</p>

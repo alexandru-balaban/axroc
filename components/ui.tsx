@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { Mail, Mic, Sparkles, Signal, Wifi, BatteryFull, Paperclip } from "lucide-react";
 import type { Source } from "@/lib/types";
 
@@ -31,11 +31,24 @@ export function Phone({ children, dark, onSkip, skipLabel }: { children: ReactNo
   );
 }
 
-/** Screen layout: scrollable content + a footer pinned above the home indicator. */
-export function Screen({ children, footer, className = "" }: { children: ReactNode; footer?: ReactNode; className?: string }) {
+/** Screen layout: scrollable content + a footer pinned above the home indicator.
+ *  onReachEnd fires with true once the content has been scrolled to the bottom (or fits without scrolling). */
+export function Screen({ children, footer, className = "", onReachEnd }: { children: ReactNode; footer?: ReactNode; className?: string; onReachEnd?: (atEnd: boolean) => void }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || !onReachEnd) return;
+    const check = () => onReachEnd(el.scrollTop + el.clientHeight >= el.scrollHeight - 24);
+    check();
+    el.addEventListener("scroll", check, { passive: true });
+    const ro = new ResizeObserver(check);
+    ro.observe(el);
+    if (el.firstElementChild) ro.observe(el.firstElementChild);
+    return () => { el.removeEventListener("scroll", check); ro.disconnect(); };
+  }, [onReachEnd]);
   return (
     <div className={`flex h-full flex-col ${className}`}>
-      <div className="min-h-0 flex-1 overflow-y-auto pb-4">{children}</div>
+      <div ref={ref} className="min-h-0 flex-1 overflow-y-auto pb-4"><div>{children}</div></div>
       {footer && <div className="shrink-0 px-5 pb-7 pt-2">{footer}</div>}
     </div>
   );

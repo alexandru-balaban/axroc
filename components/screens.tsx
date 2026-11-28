@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Plane, Home, Ticket, Mail, EyeOff, Check, Loader2, Sparkles, Users, Briefcase, MapPin, Baby, Shield, Fuel, Lock, LockOpen,
   Smartphone, Clock, CircleAlert, UserRound, Info, ChevronDown, ChevronRight, Gauge, Navigation, UserPlus, Pin,
@@ -539,6 +539,9 @@ export function BookingScreen({ trip: initialTrip, transcript = "", onBooked }: 
   const [picked, setPicked] = useState({ upsell: false, day: false });
   const [applied, setApplied] = useState({ upsell: false, day: false });
   const [showPrice, setShowPrice] = useState(false);
+  // Book unlocks only once the customer has scrolled through the whole review (car, offers, protection, extras)
+  const [seenAll, setSeenAll] = useState(false);
+  const onReachEnd = useCallback((atEnd: boolean) => { if (atEnd) setSeenAll(true); }, []);
   const [switching, setSwitching] = useState("");
   const [state, setState] = useState<"edit" | "preparing" | "review" | "confirming" | "error">("edit");
   const [booking, setBooking] = useState<PreparedBooking | null>(null);
@@ -585,6 +588,7 @@ export function BookingScreen({ trip: initialTrip, transcript = "", onBooked }: 
     if (!options) setOffers0({ baseOfferId: d.offer.offer_id, baseTrip: forTrip, upsell: d.upsell, extraDay: d.extraDay });
     setBooking(d);
     setTrip(forTrip);
+    setSeenAll(false);
     setState("review");
     return true;
   }
@@ -631,7 +635,9 @@ export function BookingScreen({ trip: initialTrip, transcript = "", onBooked }: 
     )
     : state === "review" ? (
       <div className="space-y-2">
-        <Btn onClick={confirm} disabled={updating}>{updating ? <><Loader2 size={16} className="animate-spin" /> Updating price…</> : `Book · ${booking!.summary.total_price}`}</Btn>
+        <Btn onClick={confirm} disabled={updating || !seenAll}>
+          {updating ? <><Loader2 size={16} className="animate-spin" /> Updating price…</> : seenAll ? `Book · ${booking!.summary.total_price}` : <><ChevronDown size={16} /> Scroll to review before booking</>}
+        </Btn>
         <button onClick={() => setShowPrice(true)} className="flex w-full items-center justify-center gap-1 text-[12px] font-semibold text-ink/70 hover:text-ink"><Receipt size={13} /> See price details</button>
         <p className="text-center text-[10.5px] leading-snug text-ink/45">Pay at check-in, not now. Free cancellation until 24h before. By booking you accept SIXT&apos;s rental terms.</p>
       </div>
@@ -641,7 +647,7 @@ export function BookingScreen({ trip: initialTrip, transcript = "", onBooked }: 
 
   return (
     <>
-    <Screen footer={footer}>
+    <Screen footer={footer} onReachEnd={state === "review" ? onReachEnd : undefined}>
       <Header title={trip.pickupQuery.value} sub={`${fmtDate(trip.pickupDate.value)} → ${fmtDate(trip.returnDate.value)} · ${people} travellers · ${trip.bags.value} bags`} kicker="Step 2 of 3" />
       <div className="space-y-3 px-5">
         {state === "edit" && (

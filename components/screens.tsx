@@ -1019,23 +1019,21 @@ const Line = ({ k, v }: { k: string; v: string }) => (
 // ---------------------------------------------------------------- Check-in (24h before) + lot map
 export function Lot({ trip, b, mode, pinned, onTake }: { trip: Trip; b: PreparedBooking; mode: "checkin" | "arrived"; pinned?: LotCar | null; onTake: (c: LotCar) => void }) {
   const [cars, setCars] = useState<LotCar[] | null>(null);
-  const [missing, setMissing] = useState("");
   const [sel, setSel] = useState<LotCar | null>(null);
   const [paying, setPaying] = useState(false);
 
   useEffect(() => {
     fetch("/api/lot", { method: "POST", body: JSON.stringify({ trip, booked: b.offer, offers: b.offers }) })
       .then((r) => r.json())
-      .then((d: { cars: LotCar[]; missing: string }) => {
-        // On arrival, the pinned car may have been taken: show that honestly.
-        const list = mode === "arrived" && pinned ? d.cars.filter((c) => c.spot !== pinned.spot) : d.cars;
-        setCars(list);
-        setMissing(mode === "arrived" && pinned ? pinned.title : d.missing);
+      .then((d: { cars: LotCar[] }) => {
+        setCars(d.cars);
+        // One decision only: at check-in your booked car is preselected; on arrival the car you pinned is waiting.
+        const waiting = (mode === "arrived" && pinned && d.cars.find((c) => c.spot === pinned.spot)) || d.cars.find((c) => c.booked) || d.cars.find((c) => c.fits) || null;
+        setSel(waiting);
       });
   }, [trip, b, mode, pinned]);
 
   const days = Math.max(1, Math.round((+new Date(b.summary.return_at.replace(" ", "T")) - +new Date(b.summary.pickup_at.replace(" ", "T"))) / 864e5));
-  const fitting = cars?.filter((c) => c.fits).length ?? 0;
 
   const footer =
     mode === "checkin" ? (
@@ -1049,18 +1047,18 @@ export function Lot({ trip, b, mode, pinned, onTake }: { trip: Trip; b: Prepared
     <Screen footer={footer}>
       <Header
         title={mode === "checkin" ? "Check-in is open" : "Pick your car"}
-        sub={mode === "checkin" ? `Check-in opens 24h before. Tomorrow 11:00, these cars are expected at ${b.summary.pickup_location}.` : `You've landed. ${b.summary.pickup_location}, P2, level B.`}
+        sub={mode === "checkin" ? `Tomorrow 11:00 at ${b.summary.pickup_location}. Your car is selected. Pin it, or tap another orange car.` : `You've landed. ${b.summary.pickup_location}, P2, level B.`}
         step={3}
       />
-      {mode === "arrived" && missing && (
-        <div className="fade-up mx-5 mb-3 flex gap-2 rounded-xl bg-amber-100 px-3 py-2.5 text-[13px] leading-snug text-amber-900">
-          <CircleAlert size={16} className="mt-0.5 shrink-0" />
-          <span>The {missing} you {pinned ? "pinned" : "saw"} was taken this morning. {fitting} other cars fit your group, and upgrades in your class are on us.</span>
+      {mode === "arrived" && pinned && sel?.spot === pinned.spot && (
+        <div className="fade-up mx-5 mb-3 flex gap-2.5 rounded-2xl bg-emerald-50 px-3.5 py-3 text-[14px] leading-snug text-emerald-900">
+          <Check size={17} strokeWidth={2.5} className="mt-0.5 shrink-0 text-emerald-600" />
+          <span>Your {pinned.title} is waiting in <b>{pinned.spot}</b>. Follow the orange line, or tap another orange car to switch.</span>
         </div>
       )}
-      <div className="px-4">
+      <div>
         {!cars ? (
-          <div className="relative h-[300px] overflow-hidden rounded-[18px] bg-[#262626]" aria-busy="true" aria-label="Loading the parking lot">
+          <div className="relative h-[330px] overflow-hidden bg-[#141414]" aria-busy="true" aria-label="Loading the parking lot">
             <div className="grid h-full grid-cols-6 grid-rows-[1fr_70px_1fr] gap-2 p-5 opacity-60">
               {Array.from({ length: 12 }).map((_, i) => (
                 <div key={i} className={`rounded-md bg-white/10 ${i >= 6 ? "row-start-3" : ""} animate-pulse`} style={{ animationDelay: `${(i % 6) * 90}ms` }} />
@@ -1070,9 +1068,9 @@ export function Lot({ trip, b, mode, pinned, onTake }: { trip: Trip; b: Prepared
         ) : (
           <LotMap cars={cars} selected={sel?.spot} onSelect={setSel} />
         )}
-        <div className="mt-2 flex items-center justify-center gap-4 text-[12px] text-ink-3">
+        <div className="mt-2.5 flex items-center justify-center gap-4 text-[12px] text-ink-3">
           <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm bg-sixt" /> Fits your group</span>
-          <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm bg-[#5a5a5a]" /> Too small</span>
+          <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm bg-[#3a3a3a]" /> Too small</span>
           <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full bg-blue-500" /> You</span>
         </div>
       </div>

@@ -26,16 +26,17 @@ export function buildLot(trip: Trip, booked: Offer, offers: Offer[]): { cars: Lo
   const minBags = Math.max(2, trip.bags.value - 1);
   const fitsGroup = (seats: number, bags: number) => seats >= people && bags >= minBags;
 
-  // Same-class cars present today (but NOT the exact model they saw, to show the "or similar" moment)
-  const sameClass = offers.filter((o) => o.group_type === booked.group_type && o.title !== booked.title).slice(0, 2);
+  // The car they booked is always on the lot (first), plus up to 2 other cars of the same class.
+  const sameClass = [booked, ...offers.filter((o) => o.group_type === booked.group_type && o.title !== booked.title).slice(0, 2)];
   const others = offers.filter((o) => o.group_type !== booked.group_type).slice(0, 3);
 
   // The demo walk-around video is of a black BMW i4 on this lot, so it is always parked here.
   const demoCar = { title: "BMW i4", passengers: 5, bags: 4, transmission: "automatic", fits: fitsGroup(5, 4), sameClass: false, extraPerDay: 0, tag: "Included", color: "#1a1a1a" };
 
   const fromOffers: (Omit<LotCar, "spot" | "color" | "fuel" | "body"> & { color?: string })[] = [
+    ...sameClass.slice(0, 1).map((o, i) => ({ title: o.title, passengers: o.passengers_count, bags: o.bags_count, transmission: o.transmission_type, image: o.image, fits: i === 0 || fitsGroup(o.passengers_count, o.bags_count), sameClass: true, extraPerDay: 0, tag: i === 0 ? "Your booking" : "Included", booked: i === 0 })),
     demoCar,
-    ...sameClass.map((o) => ({ title: o.title, passengers: o.passengers_count, bags: o.bags_count, transmission: o.transmission_type, image: o.image, fits: fitsGroup(o.passengers_count, o.bags_count), sameClass: true, extraPerDay: 0, tag: "Included" })),
+    ...sameClass.slice(1).map((o) => ({ title: o.title, passengers: o.passengers_count, bags: o.bags_count, transmission: o.transmission_type, image: o.image, fits: fitsGroup(o.passengers_count, o.bags_count), sameClass: true, extraPerDay: 0, tag: "Included" })),
     ...others.map((o) => {
       const diff = Math.max(0, Math.round(o.price_per_day.display_amount.value - bookedPerDay));
       return { title: o.title, passengers: o.passengers_count, bags: o.bags_count, transmission: o.transmission_type, image: o.image, fits: fitsGroup(o.passengers_count, o.bags_count), sameClass: false, extraPerDay: diff, tag: diff ? `+€${diff}/day` : "Included" };
@@ -44,7 +45,7 @@ export function buildLot(trip: Trip, booked: Offer, offers: Offer[]): { cars: Lo
   ];
 
   // If nothing in their class is on the lot, the cheapest fitting upgrade is free.
-  if (!sameClass.length) {
+  if (!sameClass.length) { // (kept for safety; the booked car is always present now)
     const up = fromOffers.filter((c) => c.fits).sort((a, b) => a.extraPerDay - b.extraPerDay)[0];
     if (up) { up.extraPerDay = 0; up.tag = "Free upgrade"; }
   }
@@ -59,5 +60,5 @@ export function buildLot(trip: Trip, booked: Offer, offers: Offer[]): { cars: Lo
     body: bodyOf(c.title),
   }));
   cars.sort((a, b) => a.spot.localeCompare(b.spot));
-  return { cars, missing: booked.title };
+  return { cars, missing: "" };
 }

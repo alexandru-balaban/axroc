@@ -98,6 +98,7 @@ export type LotCar = {
   why?: string;
   fuel: number;
   body: Body;
+  booked?: boolean;
 };
 
 export type Body = "compact" | "sedan" | "wagon" | "suv" | "van";

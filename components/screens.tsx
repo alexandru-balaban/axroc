@@ -7,7 +7,7 @@ import {
 import { Header, Btn, SourceChip, Card, Screen, GoogleG, fmtDate } from "./ui";
 import { CarTop } from "./car";
 import { LotMap } from "./lotmap";
-import type { Trip, PreparedBooking, LotCar } from "@/lib/types";
+import type { Trip, PreparedBooking, LotCar, AddOnChoice } from "@/lib/types";
 import type { ClassifiedEmail } from "@/lib/vacation-filter";
 
 const USER = { name: "Andrei Ionescu", email: "andrei.ionescu.demo@example.com" };
@@ -255,6 +255,33 @@ export function BookingScreen({ trip, onBooked }: { trip: Trip; onBooked: (b: Pr
   const [state, setState] = useState<"edit" | "preparing" | "review" | "confirming" | "error">("edit");
   const [booking, setBooking] = useState<PreparedBooking | null>(null);
   const [err, setErr] = useState("");
+  const [updating, setUpdating] = useState(false);
+  const [recommended, setRecommended] = useState<{ id: string; reason: string } | null>(null);
+
+  /** Customer edited protection or extras: push the change to SIXT and refresh the price. */
+  async function applyChange(packageId: string, nextAddOns: AddOnChoice[]) {
+    if (!booking) return;
+    setUpdating(true);
+    setErr("");
+    const removed = booking.addOns.filter((a) => !nextAddOns.some((n) => n.charge_code === a.charge_code)).map((a) => ({ charge_code: a.charge_code, quantity: 0 }));
+    const r = await fetch("/api/booking/update", {
+      method: "POST",
+      body: JSON.stringify({ bookingId: booking.bookingId, packageId, addOns: [...nextAddOns.map(({ charge_code, quantity }) => ({ charge_code, quantity })), ...removed] }),
+    });
+    const d = await r.json();
+    setUpdating(false);
+    if (!r.ok) { setErr(d.error); return; }
+    const pkg = booking.packages.find((p) => p.id === packageId);
+    const rec = recommended ?? { id: booking.protection.id, reason: booking.protection.reason };
+    if (!recommended) setRecommended(rec);
+    setBooking({
+      ...booking,
+      summary: d.summary,
+      addOns: nextAddOns,
+      protection: { id: packageId, name: pkg?.name ?? booking.protection.name, reason: packageId === rec.id ? rec.reason : `Your choice. ${pkg?.deductible_text ?? ""}`.trim() },
+      trace: [...booking.trace, ...d.trace],
+    });
+  }
   const people = trip.adults.value + trip.children.value.length;
 
   async function prepare() {
@@ -282,7 +309,7 @@ export function BookingScreen({ trip, onBooked }: { trip: Trip; onBooked: (b: Pr
     : state === "preparing" ? <Btn disabled><Loader2 size={16} className="animate-spin" /> Talking to SIXT…</Btn>
     : state === "review" ? (
       <div className="space-y-2">
-        <Btn onClick={confirm}>Book · {booking!.summary.total_price}</Btn>
+        <Btn onClick={confirm} disabled={updating}>{updating ? <><Loader2 size={16} className="animate-spin" /> Updating price…</> : `Book · ${booking!.summary.total_price}`}</Btn>
         <p className="text-center text-[10.5px] leading-snug text-ink/45">Pay at pickup. Free cancellation until 24h before. By booking you accept SIXT&apos;s rental terms.</p>
       </div>
     )
@@ -327,7 +354,9 @@ export function BookingScreen({ trip, onBooked }: { trip: Trip; onBooked: (b: Pr
           </Card>
         )}
 
-        {booking && (state === "review" || state === "confirming") && <Review b={booking} />}
+        {booking && (state === "review" || state === "confirming") && (
+          <Review b={booking} recommendedId={recommended?.id ?? booking.protection.id} updating={updating} error={err} onChange={applyChange} />
+        )}
       </div>
     </Screen>
   );
@@ -352,8 +381,25 @@ function Preparing() {
   );
 }
 
-function Review({ b }: { b: PreparedBooking }) {
+function Review({ b, recommendedId, updating, error, onChange }: {
+  b: PreparedBooking; recommendedId: string; updating: boolean; error: string;
+  onChange: (packageId: string, addOns: AddOnChoice[]) => void;
+}) {
   const [showTrace, setShowTrace] = useState(false);
+  const [editProt, setEditProt] = useState(false);
+  const [editExtras, setEditExtras] = useState(false);
+
+  const setQty = (code: string, qty: number) => {
+    const a = b.available.find((x) => x.charge_code === code);
+    const exists = b.addOns.find((x) => x.charge_code === code);
+    const next = qty <= 0
+      ? b.addOns.filter((x) => x.charge_code !== code)
+      : exists
+        ? b.addOns.map((x) => (x.charge_code === code ? { ...x, quantity: qty } : x))
+        : [...b.addOns, { charge_code: code, quantity: qty, reason: "Added by you.", title: a?.title, price_label: a?.price_label }];
+    onChange(b.protection.id, next);
+  };
+
   return (
     <div className="fade-up space-y-3">
       <Card className="overflow-hidden p-0">
@@ -367,14 +413,74 @@ function Review({ b }: { b: PreparedBooking }) {
         </div>
         <p className="flex items-center gap-1.5 border-t border-ink/5 px-4 py-2 text-[11.5px] text-ink/55"><MapPin size={12} className="text-sixt" /> You pick the exact car on the lot, at check-in.</p>
       </Card>
-      <Card className="space-y-3">
-        <Row icon={<Shield size={15} />} title={b.protection.name} reason={b.protection.reason} />
-        {b.addOns.map((a) => {
-          const I = ICON_FOR_CODE[a.charge_code] ?? Sparkles;
-          return <Row key={a.charge_code} icon={<I size={15} />} title={`${a.title}${a.quantity > 1 ? ` ×${a.quantity}` : ""}`} sub={a.price_label} reason={a.reason} />;
-        })}
-        {!b.addOns.length && <p className="text-[12px] text-ink/50">No extras needed.</p>}
+
+      {/* Protection */}
+      <Card className={updating ? "opacity-60 transition" : "transition"}>
+        <div className="flex items-start gap-3">
+          <div className="min-w-0 flex-1"><Row icon={<Shield size={15} />} title={b.protection.name} reason={b.protection.reason} /></div>
+          <EditBtn open={editProt} onClick={() => setEditProt((v) => !v)} />
+        </div>
+        {editProt && (
+          <div className="mt-3 space-y-1.5 border-t border-ink/5 pt-3">
+            {b.packages.map((p) => {
+              const active = p.id === b.protection.id;
+              return (
+                <button
+                  key={p.id}
+                  disabled={updating}
+                  onClick={() => { if (!active) onChange(p.id, b.addOns); setEditProt(false); }}
+                  className={`flex w-full items-start gap-2.5 rounded-xl border p-2.5 text-left transition ${active ? "border-sixt bg-sixt/5" : "border-ink/10 hover:border-ink/30"}`}
+                >
+                  <span className={`mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full border-2 ${active ? "border-sixt" : "border-ink/25"}`}>{active && <span className="h-2 w-2 rounded-full bg-sixt" />}</span>
+                  <span className="min-w-0 flex-1">
+                    <span className="flex items-center justify-between gap-2">
+                      <span className="text-[13px] font-semibold">{p.name}</span>
+                      <span className="shrink-0 text-[11px] text-ink/50">{p.price_label}</span>
+                    </span>
+                    <span className="block text-[11.5px] text-ink/55">{p.deductible_text}</span>
+                    {p.id === recommendedId && <span className="mt-1 inline-block rounded-full bg-sixt px-1.5 py-0.5 text-[9.5px] font-bold uppercase tracking-wide text-white">Recommended for your trip</span>}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        )}
       </Card>
+
+      {/* Extras */}
+      <Card className={updating ? "opacity-60 transition" : "transition"}>
+        <div className="mb-2 flex items-center justify-between">
+          <p className="text-[11px] font-semibold uppercase tracking-wider text-ink/40">Extras</p>
+          <EditBtn open={editExtras} onClick={() => setEditExtras((v) => !v)} />
+        </div>
+        <div className="space-y-3">
+          {b.addOns.map((a) => {
+            const I = ICON_FOR_CODE[a.charge_code] ?? Sparkles;
+            const max = b.available.find((x) => x.charge_code === a.charge_code)?.max_quantity ?? 1;
+            return (
+              <div key={a.charge_code} className="flex items-start gap-2">
+                <div className="min-w-0 flex-1"><Row icon={<I size={15} />} title={`${a.title}${a.quantity > 1 ? ` ×${a.quantity}` : ""}`} sub={a.price_label} reason={a.reason} /></div>
+                {editExtras && <Stepper qty={a.quantity} max={max} disabled={updating} onChange={(q) => setQty(a.charge_code, q)} />}
+              </div>
+            );
+          })}
+          {!b.addOns.length && <p className="text-[12px] text-ink/50">No extras needed.</p>}
+        </div>
+        {editExtras && (
+          <div className="mt-3 space-y-1 border-t border-ink/5 pt-3">
+            <p className="mb-1 text-[11px] text-ink/45">Add more</p>
+            {b.available.filter((x) => !b.addOns.some((a) => a.charge_code === x.charge_code)).map((x) => (
+              <div key={x.charge_code} className="flex items-center justify-between gap-2 py-1">
+                <span className="min-w-0 text-[12.5px]">{x.title}<span className="block text-[10.5px] text-ink/45">{x.price_label}</span></span>
+                <button disabled={updating} onClick={() => setQty(x.charge_code, 1)} className="shrink-0 rounded-full border border-ink/15 px-2.5 py-1 text-[11px] font-semibold hover:bg-ink/5 disabled:opacity-40">+ Add</button>
+              </div>
+            ))}
+          </div>
+        )}
+      </Card>
+
+      {error && <p className="flex items-center gap-2 rounded-xl bg-red-50 p-2.5 text-[12px] text-red-700"><CircleAlert size={14} /> {error}</p>}
+
       <button onClick={() => setShowTrace((s) => !s)} className="flex w-full items-center justify-center gap-1 text-[11.5px] text-ink/45">
         <ChevronRight size={12} className={`transition ${showTrace ? "rotate-90" : ""}`} /> What the agent did · {b.trace.length} SIXT calls
       </button>
@@ -385,6 +491,24 @@ function Review({ b }: { b: PreparedBooking }) {
           ))}
         </div>
       )}
+    </div>
+  );
+}
+
+function EditBtn({ open, onClick }: { open: boolean; onClick: () => void }) {
+  return (
+    <button onClick={onClick} className="shrink-0 rounded-full bg-ink/5 px-2.5 py-1 text-[11px] font-semibold text-ink/70 hover:bg-ink/10">
+      {open ? "Done" : "Edit"}
+    </button>
+  );
+}
+
+function Stepper({ qty, max, disabled, onChange }: { qty: number; max: number; disabled: boolean; onChange: (q: number) => void }) {
+  return (
+    <div className="flex shrink-0 items-center gap-1.5">
+      <button disabled={disabled} onClick={() => onChange(qty - 1)} aria-label="Less" className="h-7 w-7 rounded-full border border-ink/15 text-[15px] leading-none hover:bg-ink/5 disabled:opacity-40">−</button>
+      <span className="w-3 text-center text-[13px] font-semibold">{qty}</span>
+      <button disabled={disabled || qty >= max} onClick={() => onChange(qty + 1)} aria-label="More" className="h-7 w-7 rounded-full border border-ink/15 text-[15px] leading-none hover:bg-ink/5 disabled:opacity-40">+</button>
     </div>
   );
 }

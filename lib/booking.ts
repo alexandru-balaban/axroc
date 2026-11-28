@@ -1,6 +1,6 @@
 import { callTool } from "./mcp";
 import { chooseAddOns, recommendProtection } from "./ai";
-import type { AddOn, Driver, Offer, PreparedBooking, Trip, TraceStep } from "./types";
+import type { AddOn, AddOnChoice, Driver, Offer, PreparedBooking, ProtectionOption, Trip, TraceStep } from "./types";
 
 const LANG = "en";
 
@@ -75,6 +75,9 @@ export async function prepareBooking(trip: Trip, note: string, driver: Driver): 
   }
 
   const prot = await callTool<any>("GetProtectionPackages", base, trace, "Load protection options");
+  const packages: ProtectionOption[] = (prot.packages ?? []).map((p: any) => ({
+    id: String(p.id), name: p.name, price_label: p.price_label, deductible_text: p.deductible_text, features: p.features, stars: p.stars,
+  }));
   const protection = recommendProtection(trip, prot.packages ?? []);
 
   const addonsRes = await callTool<any>("GetAddOns", base, trace, "Load extras");
@@ -98,6 +101,8 @@ export async function prepareBooking(trip: Trip, note: string, driver: Driver): 
     offers,
     addOns,
     protection,
+    packages,
+    available: available.filter((a) => !a.is_protection),
     summary: {
       total_price: s.total_price,
       pickup_at: s.pickup_at,
@@ -107,6 +112,22 @@ export async function prepareBooking(trip: Trip, note: string, driver: Driver): 
       payment_plan: s.payment_plan,
       terms: s.terms ?? [],
       vehicle: s.vehicle ?? { title: offer.title, sub_title: offer.subtitle, image: offer.image },
+    },
+    trace,
+  };
+}
+
+/** Customer edits the review: change protection package and/or extras, then re-read price and terms. */
+export async function updateBooking(bookingId: string, packageId: string, addOns: { charge_code: string; quantity: number }[]) {
+  const trace: TraceStep[] = [];
+  const base = { booking_id: bookingId, currency: "EUR", language: LANG };
+  await callTool("ConfigureAddOns", { ...base, packages: [packageId], product_options: addOns }, trace, "Apply your changes");
+  const s = await callTool<any>("GetBookingSummary", base, trace, "Get updated price");
+  return {
+    summary: {
+      total_price: s.total_price, pickup_at: s.pickup_at, return_at: s.return_at,
+      pickup_location: s.pickup_location, return_location: s.return_location,
+      payment_plan: s.payment_plan, terms: s.terms ?? [], vehicle: s.vehicle,
     },
     trace,
   };
@@ -125,7 +146,25 @@ export async function confirmBooking(bookingId: string, agreedTotal: string, ter
     trace,
     "Confirm reservation",
   );
-  return { reservationId: res.reservation_id ?? res.reservation_number ?? res.reservation?.reservation_id, raw: res, trace };
+  return { reservationId: findReservationId(res), raw: res, trace };
+}
+
+/** The confirm response shape isn't documented: find the reservation number wherever it is, always as a string. */
+function findReservationId(res: unknown): string {
+  const seen: unknown[] = [];
+  const walk = (o: unknown): string | null => {
+    if (!o || typeof o !== "object" || seen.includes(o)) return null;
+    seen.push(o);
+    for (const [k, v] of Object.entries(o)) {
+      if (/reservation(_?id|_?number)?$|confirmation(_?number)?$/i.test(k) && (typeof v === "string" || typeof v === "number")) return String(v);
+    }
+    for (const v of Object.values(o)) {
+      const r = walk(v);
+      if (r) return r;
+    }
+    return null;
+  };
+  return walk(res) ?? "confirmed";
 }
 
 export async function cancelBooking(reservationId: string, lastName: string, email: string, confirmed: boolean, agreed?: { amount: number; currency: string }) {

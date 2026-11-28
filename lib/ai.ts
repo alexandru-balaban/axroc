@@ -20,8 +20,36 @@ Schema:
 export async function extractTrip(emails: Email[]): Promise<{ trip: Trip; ai: boolean }> {
   const text = emails.map((e) => `--- email id: ${e.id}\nfrom: ${e.from}\nsubject: ${e.subject}\n${e.body}`).join("\n\n");
   const trip = await askJson<Trip>(TRIP_SYSTEM, text);
-  if (trip?.pickupQuery?.value && trip.pickupDate?.value) return { trip: { ...trip, hints: trip.hints ?? [] }, ai: true };
+  if (trip?.pickupQuery?.value && trip.pickupDate?.value) return { trip: normalizeTrip(trip), ai: true };
   return { trip: fallbackTrip(), ai: false };
+}
+
+/** LLM output varies run to run: fill any missing or malformed field from the fallback so the UI never crashes. */
+function normalizeTrip(t: Partial<Trip>): Trip {
+  const fb = fallbackTrip();
+  const field = <K extends keyof Trip>(k: K, ok: (v: unknown) => boolean): Trip[K] => {
+    const f = t[k] as { value?: unknown; source?: { label?: string } } | undefined;
+    if (!f || !ok(f.value)) return fb[k];
+    return { value: f.value, source: f.source?.label ? f.source : (fb[k] as { source: unknown }).source } as Trip[K];
+  };
+  const str = (v: unknown) => typeof v === "string" && v.trim().length > 0;
+  const date = (v: unknown) => typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v);
+  const time = (v: unknown) => typeof v === "string" && /^\d{1,2}:\d{2}$/.test(v);
+  const num = (v: unknown) => typeof v === "number" && v >= 0 && v < 20;
+  return {
+    pickupQuery: field("pickupQuery", str),
+    pickupDate: field("pickupDate", date),
+    pickupTime: field("pickupTime", time),
+    returnQuery: field("returnQuery", str),
+    returnDate: field("returnDate", date),
+    returnTime: field("returnTime", time),
+    adults: field("adults", (v) => num(v) && (v as number) > 0),
+    children: field("children", (v) => Array.isArray(v) && v.every((c) => typeof c?.age === "number")),
+    bags: field("bags", num),
+    destination: field("destination", str),
+    flightNumber: field("flightNumber", str),
+    hints: Array.isArray(t.hints) ? t.hints.filter((h): h is string => typeof h === "string").slice(0, 5) : fb.hints,
+  };
 }
 
 /** Deterministic answer for the demo inbox, used when no LLM key is set. */

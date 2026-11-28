@@ -64,6 +64,8 @@ export type PreparedBooking = {
   offers: Offer[];
   addOns: AddOnChoice[];
   protection: { id: string; name: string; reason: string };
+  packages: ProtectionOption[];
+  available: AddOn[];
   summary: {
     total_price: string;
     pickup_at: string;
@@ -95,3 +97,5 @@ export type LotCar = {
 };
 
 export type Body = "compact" | "sedan" | "wagon" | "suv" | "van";
+
+export type ProtectionOption = { id: string; name: string; price_label: string; deductible_text?: string; features?: string[]; stars?: number };

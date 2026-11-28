@@ -5,7 +5,9 @@ const MODEL = process.env.LLM_MODEL || "claude-haiku-5.5";
 export const llmEnabled = () => Boolean(KEY);
 
 /** Ask the SIXT LLM gateway for a JSON answer. Returns null if no key or on failure, so callers can fall back. */
-export async function askJson<T>(system: string, user: string): Promise<T | null> {
+export type UserPart = { type: "text"; text: string } | { type: "image_url"; image_url: { url: string } };
+
+export async function askJson<T>(system: string, user: string | UserPart[]): Promise<T | null> {
   if (!KEY) return null;
   try {
     const res = await fetch(`${BASE}/chat/completions`, {

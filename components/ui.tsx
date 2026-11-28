@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, type ReactNode } from "react";
-import { Mail, Mic, Sparkles, Signal, Wifi, BatteryFull } from "lucide-react";
+import { Mail, Mic, Sparkles, Signal, Wifi, BatteryFull, Paperclip } from "lucide-react";
 import type { Source } from "@/lib/types";
 
 export function Phone({ children, dark, onSkip, skipLabel }: { children: ReactNode; dark?: boolean; onSkip?: () => void; skipLabel?: string }) {
@@ -75,7 +75,7 @@ export function SourceChip({ source }: { source: Source }) {
         <Sparkles size={10} /> {source.label}
       </span>
     );
-  const Icon = source.kind === "said" ? Mic : Mail;
+  const Icon = source.kind === "said" ? Mic : source.kind === "file" ? Paperclip : Mail;
   return (
     <span className="inline-flex items-center gap-1 rounded-full bg-sixt/10 px-2 py-0.5 text-[10.5px] font-medium text-sixt-dark">
       <Icon size={10} /> {source.label}

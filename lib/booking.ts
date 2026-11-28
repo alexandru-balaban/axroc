@@ -174,15 +174,16 @@ async function pickUpsell(offers: Offer[], base: Offer, trip: Trip): Promise<Ups
   const pct = Math.round(((total(pick) - b) / b) * 100);
 
   const llm = await askJson<{ reason: string }>(
-    `You are a SIXT agent suggesting ONE upgrade to a customer, based on their past rentals and this trip. Be honest and specific, max 25 words,
-no hype, second person. Mention one concrete thing from their history and one concrete benefit for this trip. Schema: {"reason":string}`,
+    `You are a friendly SIXT travel advisor who remembers this customer. Write a short personal tip (max 25 words, second person) about ONE car
+that would suit this trip better. Sound like a friend who knows their taste: mention one thing they liked before and one way it helps on this trip.
+Never use sales words (upgrade, deal, offer, only, save, premium) and don't mention the price. Schema: {"reason":string}`,
     JSON.stringify({ past: PAST_RENTALS, trip: { destination: trip.destination.value, people, bags: trip.bags.value, hints: trip.hints }, current: { title: base.title, group: base.group_type, bags: base.bags_count, transmission: base.transmission_type }, upgrade: { title: pick.title, group: pick.group_type, bags: pick.bags_count, transmission: pick.transmission_type, extra: `€${extraTotal}` } }),
   );
   const fav = prof.favGroup.toLowerCase().replace(/_/g, " ");
   const reason = llm?.reason ?? (
     pick.group_type === prof.favGroup
-      ? `You chose a ${fav} on ${prof.favCount} of your last ${prof.count} SIXT trips. The ${pick.title} gives you ${pick.bags_count} bags of room${pick.transmission_type === "automatic" ? " and an automatic" : ""} for this trip.`
-      : `Based on your last ${prof.count} rentals (${prof.cars.slice(0, 2).join(", ")}), the ${pick.title} is closer to what you usually drive: ${pick.bags_count} bags, ${pick.transmission_type}.`
+      ? `You went for a ${fav} on ${prof.favCount} of your last ${prof.count} trips. The ${pick.title} feels like that, with room for ${pick.bags_count} bags${pick.transmission_type === "automatic" ? " and an automatic for the mountain roads" : ""}.`
+      : `Your last trips were in the ${prof.cars.slice(0, 2).join(" and ")}. The ${pick.title} is closer to what you like: ${pick.bags_count} bags, ${pick.transmission_type}.`
   );
   return { offer: pick, extraTotal, pct, reason, basedOn: prof.count };
 }

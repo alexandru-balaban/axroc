@@ -1,4 +1,5 @@
-import { askJson } from "./llm";
+import { askJson, type UserPart } from "./llm";
+import { docParts, type ReadDoc } from "./docs";
 import { normalizeTrip } from "./ai";
 import type { Trip, Source } from "./types";
 
@@ -116,11 +117,27 @@ Rules:
 - bags: if not said, about one per person; more if they mention lots of luggage, skis or a stroller.
 - hints: up to 4 short facts that matter for the car (snow/chains, own skis, kids' seats, tight parking...).
 Schema: {"pickupQuery":{"value":string,"source":{"label":string,"kind":"said"|"assumed"}},"pickupDate":{...},"pickupTime":{...},"returnQuery":{...},
-"returnDate":{...},"returnTime":{...},"adults":{...number},"children":{"value":[{"age":number}],"source":{...}},"bags":{...number},"destination":{...},"hints":[string]}`;
+"returnDate":{...},"returnTime":{...},"adults":{...number},"children":{"value":[{"age":number}],"source":{...}},"bags":{...number},"destination":{...},"hints":[string]}
+The customer may also attach files (flight tickets, hotel or booking confirmations, itineraries, screenshots). Use them for exact facts:
+flight arrival/departure times and airports, dates, passenger names and ages, hotel location. For a field taken from a file set
+source.kind to "file" and label it with the document and fact, e.g. "Lufthansa ticket · lands 10:05". If what they said and a file disagree,
+trust what they said and mention the difference in hints.`;
 
-export async function tripFromSpeech(transcript: string, today = new Date().toISOString().slice(0, 10)): Promise<{ trip: Trip; ai: boolean }> {
-  const rule = parseSpeech(transcript, today);
-  const llm = await askJson<Trip>(SYSTEM(today), transcript);
+export async function tripFromSpeech(transcript: string, today = new Date().toISOString().slice(0, 10), docs: ReadDoc[] = []): Promise<{ trip: Trip; ai: boolean }> {
+  const docText = docs.map((d) => d.text ?? "").join("\n");
+  const rule = parseSpeech([transcript, docText].filter(Boolean).join(". "), today);
+  if (!transcript && docs.length) {
+    // nothing was said: anything the parser found came from the files
+    for (const k of Object.keys(rule) as (keyof Trip)[]) {
+      const f = rule[k] as { source?: Source } | string[];
+      if (!Array.isArray(f) && f?.source?.kind === "said") f.source = { label: "From your attachments", kind: "file" };
+    }
+  }
+  const parts = docParts(docs);
+  const user: string | UserPart[] = parts.length
+    ? [{ type: "text", text: `What the customer said: ${transcript ? `“${transcript}”` : "(nothing, only files attached)"}` }, ...parts]
+    : transcript;
+  const llm = await askJson<Trip>(SYSTEM(today), user);
   if (llm?.pickupQuery?.value && llm.pickupDate?.value) {
     const trip = normalizeTrip(llm, rule);
     // keep kinds if the LLM forgot them

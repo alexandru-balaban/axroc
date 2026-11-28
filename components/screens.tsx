@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import {
   Plane, Home, Ticket, Mail, EyeOff, Check, Loader2, Sparkles, Users, Briefcase, MapPin, Baby, Shield, Fuel, Lock, LockOpen,
   Smartphone, Clock, CircleAlert, UserRound, Info, ChevronDown, ChevronRight, Gauge, Navigation, UserPlus, Pin,
-  Mic, Keyboard, Square, Pencil, CalendarPlus, TrendingUp, History, Video, ShieldCheck, ScanSearch, Upload,
+  Mic, Keyboard, Square, Pencil, CalendarPlus, History, Video, ShieldCheck, ScanSearch, Upload, Paperclip, FileText, Image as ImageIcon, X,
 } from "lucide-react";
 import { Header, Btn, SourceChip, Card, Screen, GoogleG, fmtDate } from "./ui";
 import { CarTop } from "./car";
@@ -256,11 +256,42 @@ function tripLines(t: Trip) {
 // ---------------------------------------------------------------- Voice: tell us about your trip
 type SR = { lang: string; continuous: boolean; interimResults: boolean; start: () => void; stop: () => void; onresult: ((e: any) => void) | null; onend: (() => void) | null; onerror: ((e: any) => void) | null };
 
-export function Voice({ onDone }: { onDone: (trip: Trip, transcript: string) => void }) {
+// Attachments: tickets, booking confirmations, itineraries, screenshots. Images are downscaled in the browser so the request stays small.
+const MAX_ATTACH = 4;
+type Attached = { kind: "image" | "pdf" | "text"; payload: { name: string; type: string; text?: string; dataUrl?: string; base64?: string } };
+export type AttachInfo = { attached: string[]; unread: string[] };
+
+async function prepareFile(f: File): Promise<Attached> {
+  const base = { name: f.name, type: f.type };
+  if (f.type.startsWith("image/")) {
+    const url = URL.createObjectURL(f);
+    try {
+      const img = await new Promise<HTMLImageElement>((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error(`Couldn't open ${f.name}.`)); i.src = url; });
+      const k = Math.min(1, 1600 / Math.max(img.width, img.height));
+      const c = document.createElement("canvas");
+      c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+      c.getContext("2d")!.drawImage(img, 0, 0, c.width, c.height);
+      return { kind: "image", payload: { ...base, dataUrl: c.toDataURL("image/jpeg", 0.82) } };
+    } finally { URL.revokeObjectURL(url); }
+  }
+  if (f.type === "application/pdf" || /\.pdf$/i.test(f.name)) {
+    if (f.size > 2.5e6) throw new Error(`${f.name} is too big (max 2.5 MB). A screenshot works too.`);
+    const bytes = new Uint8Array(await f.arrayBuffer());
+    let bin = ""; for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+    return { kind: "pdf", payload: { ...base, base64: btoa(bin) } };
+  }
+  if (f.size > 300e3) throw new Error(`${f.name} is too big.`);
+  return { kind: "text", payload: { ...base, text: await f.text() } };
+}
+
+export function Voice({ onDone }: { onDone: (trip: Trip, transcript: string, files?: AttachInfo) => void }) {
   const [mode, setMode] = useState<"idle" | "listening" | "typing" | "thinking">("idle");
   const [text, setText] = useState("");
   const [interim, setInterim] = useState("");
   const [err, setErr] = useState("");
+  const [files, setFiles] = useState<Attached[]>([]);
+  const [reading, setReading] = useState(false);
+  const fileRef = useRef<HTMLInputElement>(null);
   const recRef = useRef<SR | null>(null);
   const finalRef = useRef("");
   const supported = typeof window !== "undefined" && ("SpeechRecognition" in window || "webkitSpeechRecognition" in window);
@@ -305,15 +336,32 @@ export function Voice({ onDone }: { onDone: (trip: Trip, transcript: string) => 
     }, 70);
   }
 
+  async function attach(list: FileList | null) {
+    if (!list?.length) return;
+    setErr("");
+    setReading(true);
+    const room = MAX_ATTACH - files.length;
+    const picked = Array.from(list).slice(0, Math.max(0, room));
+    if (list.length > room) setErr(`Up to ${MAX_ATTACH} files.`);
+    const ready: Attached[] = [];
+    for (const f of picked) {
+      try { ready.push(await prepareFile(f)); } catch (e) { setErr((e as Error).message); }
+    }
+    setFiles((cur) => [...cur, ...ready].slice(0, MAX_ATTACH));
+    setReading(false);
+    if (fileRef.current) fileRef.current.value = "";
+  }
+
   async function submit() {
     const transcript = (text + " " + interim).trim();
-    if (!transcript) { setErr("Say or type a sentence about your trip first."); return; }
+    if (!transcript && !files.length) { setErr("Say or type a sentence about your trip, or attach a ticket."); return; }
     stop();
     setMode("thinking");
-    const r = await fetch("/api/trip", { method: "POST", body: JSON.stringify({ transcript }) });
+    const r = await fetch("/api/trip", { method: "POST", body: JSON.stringify({ transcript, files: files.map((f) => f.payload) }) });
     const d = await r.json().catch(() => ({}));
     if (!r.ok || !d.trip) { setErr(d.error ?? "Couldn't understand that. Try again."); setMode("idle"); return; }
-    onDone(d.trip, transcript);
+    const unread = (d.files ?? []).filter((f: { read: boolean }) => !f.read).map((f: { name: string }) => f.name);
+    onDone(d.trip, transcript, { attached: files.map((f) => f.payload.name), unread });
   }
 
   const shown = (text + (interim ? " " + interim : "")).trim();
@@ -321,7 +369,7 @@ export function Voice({ onDone }: { onDone: (trip: Trip, transcript: string) => 
     <Screen
       footer={
         <div className="space-y-2">
-          <Btn onClick={submit} disabled={mode === "thinking" || mode === "listening" || !shown}>
+          <Btn onClick={submit} disabled={mode === "thinking" || mode === "listening" || reading || (!shown && !files.length)}>
             {mode === "thinking" ? <><Loader2 size={16} className="animate-spin" /> Planning your trip…</> : "Plan my rental"}
           </Btn>
           <div className="flex justify-center gap-4 text-[12px] text-ink/50">
@@ -365,6 +413,27 @@ export function Voice({ onDone }: { onDone: (trip: Trip, transcript: string) => 
             </div>
           </div>
         )}
+        <div className="mt-3">
+          <input ref={fileRef} type="file" multiple accept="image/*,.pdf,.txt,.eml,.ics,.html,.htm" className="hidden" onChange={(e) => attach(e.target.files)} />
+          {files.length > 0 && (
+            <div className="mb-2 flex flex-wrap gap-1.5">
+              {files.map((f, i) => (
+                <span key={i} className="fade-up inline-flex max-w-full items-center gap-1.5 rounded-full bg-white py-1 pl-2.5 pr-1 text-[12px] font-medium shadow-[0_1px_3px_rgba(0,0,0,.08)]">
+                  {f.kind === "image" ? <ImageIcon size={13} className="shrink-0 text-sixt" /> : <FileText size={13} className="shrink-0 text-sixt" />}
+                  <span className="truncate">{f.payload.name}</span>
+                  <button onClick={() => setFiles((cur) => cur.filter((_, j) => j !== i))} aria-label={`Remove ${f.payload.name}`} className="rounded-full p-0.5 text-ink/40 hover:bg-ink/5 hover:text-ink"><X size={13} /></button>
+                </span>
+              ))}
+            </div>
+          )}
+          {files.length < MAX_ATTACH && (
+            <button onClick={() => fileRef.current?.click()} disabled={reading} className="flex w-full items-center justify-center gap-2 rounded-2xl border border-dashed border-ink/20 px-3 py-3 text-[13px] font-medium text-ink/60 transition hover:border-sixt hover:text-ink disabled:opacity-50">
+              {reading ? <Loader2 size={15} className="animate-spin" /> : <Paperclip size={15} />}
+              {files.length ? "Add another file" : "Attach tickets or bookings"}
+              <span className="text-ink/35">· optional</span>
+            </button>
+          )}
+        </div>
         {err && <p className="mt-3 flex items-center gap-2 rounded-xl bg-red-50 p-2.5 text-[12px] text-red-700"><CircleAlert size={14} /> {err}</p>}
       </div>
     </Screen>
@@ -375,7 +444,7 @@ export function Voice({ onDone }: { onDone: (trip: Trip, transcript: string) => 
 const addDaysTo = (date: string, n: number) => { const d = new Date(`${date}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
 const daysBetween = (a: string, b: string) => Math.max(1, Math.round((+new Date(`${b}T12:00:00Z`) - +new Date(`${a}T12:00:00Z`)) / 864e5));
 
-export function TripConfirm({ trip: initial, transcript, onDone }: { trip: Trip; transcript: string; onDone: (t: Trip) => void }) {
+export function TripConfirm({ trip: initial, transcript, files, onDone }: { trip: Trip; transcript: string; files?: AttachInfo; onDone: (t: Trip) => void }) {
   const [t, setT] = useState(initial);
   const [editing, setEditing] = useState(false);
   const days = daysBetween(t.pickupDate.value, t.returnDate.value);
@@ -406,9 +475,18 @@ export function TripConfirm({ trip: initial, transcript, onDone }: { trip: Trip;
   const assumed = lines.filter((l) => l.s?.kind === "assumed").length;
   return (
     <Screen footer={editing ? <Btn variant="dark" onClick={save}>Save changes</Btn> : <Btn onClick={() => onDone(t)}>Looks right</Btn>}>
-      <Header title="Here's your trip" sub={assumed ? `We filled in ${assumed} thing${assumed > 1 ? "s" : ""} you didn't mention. Check the dashed ones.` : "Everything came from what you said."} kicker="Step 1 of 3" />
+      <Header title="Here's your trip" sub={assumed ? `We filled in ${assumed} thing${assumed > 1 ? "s" : ""} you didn't mention. Check the dashed ones.` : lines.some((l) => l.s?.kind === "file") ? "Everything came from what you said and attached." : "Everything came from what you said."} kicker="Step 1 of 3" />
       <div className="space-y-3 px-5">
-        <p className="rounded-2xl bg-ink/5 px-3.5 py-2.5 text-[12.5px] italic leading-snug text-ink/60">“{transcript}”</p>
+        {transcript && <p className="rounded-2xl bg-ink/5 px-3.5 py-2.5 text-[12.5px] italic leading-snug text-ink/60">“{transcript}”</p>}
+        {!!files?.attached.length && (
+          <div className="flex flex-wrap items-center gap-1.5 text-[11.5px] text-ink/55">
+            <Paperclip size={12} />
+            {files.attached.map((n) => (
+              <span key={n} className={`rounded-full px-2 py-0.5 font-medium ${files.unread.includes(n) ? "bg-red-50 text-red-700 line-through" : "bg-sixt/10 text-sixt-dark"}`}>{n}</span>
+            ))}
+            {files.unread.length > 0 && <span className="w-full text-red-700">Couldn&apos;t read {files.unread.join(", ")}. A screenshot usually works.</span>}
+          </div>
+        )}
         {!editing ? (
           <Card className="py-1">
             <div className="flex justify-end pt-2"><button onClick={() => setEditing(true)} className="flex items-center gap-1 rounded-full bg-ink/5 px-2.5 py-1 text-[11px] font-semibold text-ink/70 hover:bg-ink/10"><Pencil size={11} /> Edit</button></div>
@@ -547,12 +625,6 @@ export function BookingScreen({ trip: initialTrip, transcript = "", onBooked }: 
     <Screen footer={footer}>
       <Header title={trip.pickupQuery.value} sub={`${fmtDate(trip.pickupDate.value)} → ${fmtDate(trip.returnDate.value)} · ${people} travellers · ${trip.bags.value} bags`} kicker="Step 2 of 3" />
       <div className="space-y-3 px-5">
-        {trip.hints.length > 0 && (
-          <div className="flex flex-wrap gap-1.5">
-            {trip.hints.map((h) => <span key={h} className="rounded-full bg-white px-2.5 py-1 text-[11px] text-ink/65 shadow-[0_1px_2px_rgba(0,0,0,.05)]">{h}</span>)}
-          </div>
-        )}
-
         {state === "edit" && (
           <Card className="fade-up">
             <label htmlFor="note" className="text-[15px] font-bold">{transcript ? "Anything else?" : "Anything we should know?"}</label>
@@ -583,14 +655,14 @@ export function BookingScreen({ trip: initialTrip, transcript = "", onBooked }: 
           </Card>
         )}
 
-        {booking && state === "review" && booking.extraDay && !dismissed.day && (
-          <ExtraDayCard b={booking} onYes={takeExtraDay} onNo={() => setDismissed((d) => ({ ...d, day: true }))} />
-        )}
-        {booking && state === "review" && booking.upsell && !dismissed.upsell && (
-          <UpsellCard b={booking} onYes={takeUpsell} onNo={() => setDismissed((d) => ({ ...d, upsell: true }))} />
-        )}
         {booking && (state === "review" || state === "confirming") && (
-          <Review b={booking} recommendedId={recommended?.id ?? booking.protection.id} updating={updating} error={err} onChange={applyChange} />
+          <Review b={booking} recommendedId={recommended?.id ?? booking.protection.id} updating={updating} error={err} onChange={applyChange}
+            tips={state === "review" && (
+              <>
+                {booking.upsell && !dismissed.upsell && <SuggestionCard b={booking} onYes={takeUpsell} onNo={() => setDismissed((d) => ({ ...d, upsell: true }))} />}
+                {booking.extraDay && !dismissed.day && <ExtraDayCard b={booking} onYes={takeExtraDay} onNo={() => setDismissed((d) => ({ ...d, day: true }))} />}
+              </>
+            )} />
         )}
       </div>
     </Screen>
@@ -601,45 +673,46 @@ export function BookingScreen({ trip: initialTrip, transcript = "", onBooked }: 
 function ExtraDayCard({ b, onYes, onNo }: { b: PreparedBooking; onYes: () => void; onNo: () => void }) {
   const e = b.extraDay!;
   return (
-    <Card className="fade-up ring-1 ring-sixt/30">
+    <Card className="fade-up">
       <div className="flex gap-3">
-        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-sixt text-white"><CalendarPlus size={17} /></span>
+        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-paper text-ink/70"><CalendarPlus size={15} /></span>
         <div className="min-w-0 flex-1">
-          <p className="text-[15px] font-bold leading-tight">Make it {e.days} days?</p>
+          <p className="text-[14px] font-bold leading-tight">No rush on the way back?</p>
           <p className="mt-0.5 text-[12.5px] leading-snug text-ink/60">
-            {e.extraTotal <= 0 ? "The extra day is free" : <>Only <b className="text-ink">+€{e.extraTotal.toFixed(0)}</b> for a whole extra day, protection and extras included</>}. Return on {fmtDate(e.newReturnDate)}, no rush to the airport.
+            Keep the car until {fmtDate(e.newReturnDate)} and drive to the airport relaxed. {e.extraTotal <= 0 ? "The extra day costs nothing." : `That's €${e.extraTotal.toFixed(0)} for the whole extra day, everything included.`}
           </p>
         </div>
       </div>
-      <div className="mt-3 flex gap-2">
-        <button onClick={onYes} className="flex-1 rounded-xl bg-sixt py-2.5 text-[13px] font-semibold text-white">Add a day</button>
-        <button onClick={onNo} className="rounded-xl px-4 py-2.5 text-[13px] text-ink/55 hover:bg-ink/5">No thanks</button>
+      <div className="mt-3 flex items-center gap-2 pl-11">
+        <button onClick={onYes} className="rounded-xl border border-ink/15 px-3.5 py-2 text-[12.5px] font-semibold text-ink hover:bg-ink/5">Keep it a day longer</button>
+        <button onClick={onNo} className="rounded-xl px-3 py-2 text-[12.5px] text-ink/50 hover:bg-ink/5">Not needed</button>
       </div>
     </Card>
   );
 }
 
-function UpsellCard({ b, onYes, onNo }: { b: PreparedBooking; onYes: () => void; onNo: () => void }) {
+// A personal tip from someone who knows the customer's taste. Not a banner, not a price tag up front.
+function SuggestionCard({ b, onYes, onNo }: { b: PreparedBooking; onYes: () => void; onNo: () => void }) {
   const u = b.upsell!;
   return (
-    <Card className="fade-up overflow-hidden p-0 ring-1 ring-sixt/30">
-      <div className="flex items-center gap-1.5 bg-sixt px-4 py-1.5 text-[10.5px] font-semibold uppercase tracking-wider text-white">
-        <History size={12} /> Picked for you · based on your {u.basedOn} past rentals
+    <Card className="fade-up">
+      <div className="flex gap-3">
+        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-sixt/10 text-sixt"><History size={15} /></span>
+        <div className="min-w-0 flex-1">
+          <p className="text-[14px] font-bold leading-tight">We remember what you like</p>
+          <p className="mt-1 text-[12.5px] leading-snug text-ink/65">{u.reason}</p>
+        </div>
       </div>
-      <div className="p-4">
-        <div className="flex items-center gap-3">
-          <div className="min-w-0 flex-1">
-            <p className="text-[17px] font-black leading-tight">{u.offer.title}</p>
-            <p className="text-[12px] capitalize text-ink/55">{u.offer.passengers_count} seats · {u.offer.bags_count} bags · {u.offer.transmission_type}</p>
-            <p className="mt-1 flex items-center gap-1 text-[13px] font-semibold text-sixt-dark"><TrendingUp size={13} /> +€{u.extraTotal.toFixed(0)} total (+{u.pct}%)</p>
-          </div>
-          {u.offer.image && <img onError={(e) => (e.currentTarget.style.display = "none")} src={u.offer.image} alt="" className="h-14 w-24 object-contain" />}
+      <div className="mt-3 flex items-center gap-3 rounded-xl bg-paper p-2.5 pl-3">
+        <div className="min-w-0 flex-1">
+          <p className="text-[13.5px] font-semibold leading-tight">{u.offer.title}</p>
+          <p className="text-[11.5px] capitalize text-ink/50">{u.offer.bags_count} bags · {u.offer.transmission_type} · €{u.extraTotal.toFixed(0)} more for the trip</p>
         </div>
-        <p className="mt-2.5 flex gap-2 rounded-xl bg-sixt/5 p-2.5 text-[12.5px] leading-snug"><Sparkles size={14} className="mt-0.5 shrink-0 text-sixt" /> {u.reason}</p>
-        <div className="mt-3 flex gap-2">
-          <button onClick={onYes} className="flex-1 rounded-xl bg-ink py-2.5 text-[13px] font-semibold text-white">Upgrade for +€{u.extraTotal.toFixed(0)}</button>
-          <button onClick={onNo} className="rounded-xl px-4 py-2.5 text-[13px] text-ink/55 hover:bg-ink/5">Keep mine</button>
-        </div>
+        {u.offer.image && <img onError={(e) => (e.currentTarget.style.display = "none")} src={u.offer.image} alt="" className="h-10 w-20 object-contain" />}
+      </div>
+      <div className="mt-3 flex items-center gap-2">
+        <button onClick={onYes} className="rounded-xl border border-ink/15 px-3.5 py-2 text-[12.5px] font-semibold text-ink hover:bg-ink/5">Take the {u.offer.title.split(" ").slice(0, 2).join(" ")}</button>
+        <button onClick={onNo} className="rounded-xl px-3 py-2 text-[12.5px] text-ink/50 hover:bg-ink/5">I&apos;m happy with mine</button>
       </div>
     </Card>
   );
@@ -664,9 +737,9 @@ function Preparing() {
   );
 }
 
-function Review({ b, recommendedId, updating, error, onChange }: {
+function Review({ b, recommendedId, updating, error, onChange, tips }: {
   b: PreparedBooking; recommendedId: string; updating: boolean; error: string;
-  onChange: (packageId: string, addOns: AddOnChoice[]) => void;
+  onChange: (packageId: string, addOns: AddOnChoice[]) => void; tips?: React.ReactNode;
 }) {
   const [showTrace, setShowTrace] = useState(false);
   const [editProt, setEditProt] = useState(false);
@@ -696,6 +769,8 @@ function Review({ b, recommendedId, updating, error, onChange }: {
         </div>
         <p className="flex items-center gap-1.5 border-t border-ink/5 px-4 py-2 text-[11.5px] text-ink/55"><MapPin size={12} className="text-sixt" /> You pick the exact car on the lot, at check-in.</p>
       </Card>
+
+      {tips}
 
       {/* Protection */}
       <Card className={updating ? "opacity-60 transition" : "transition"}>

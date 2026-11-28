@@ -1,4 +1,4 @@
-export type Source = { label: string; emailId?: string; kind?: "email" | "said" | "assumed" };
+export type Source = { label: string; emailId?: string; kind?: "email" | "said" | "assumed" | "file" };
 
 export type Field<T> = { value: T; source: Source };
 

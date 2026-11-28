@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import {
   Plane, Home, Ticket, Mail, EyeOff, Check, Loader2, Sparkles, Users, Briefcase, MapPin, Baby, Shield, Fuel, Lock, LockOpen,
   Smartphone, Clock, CircleAlert, UserRound, Info, ChevronDown, ChevronRight, Gauge, Navigation, UserPlus, Pin,
-  Mic, Keyboard, Square, Pencil, CalendarPlus, History, Video, ShieldCheck, ScanSearch, Upload, WalletCards, Paperclip, FileText, Image as ImageIcon, X,
+  Mic, Keyboard, Square, Pencil, CalendarPlus, History, Video, ShieldCheck, ScanSearch, Upload, WalletCards, Receipt, X, CreditCard, ScanFace, Paperclip, FileText, Image as ImageIcon,
 } from "lucide-react";
 import { Header, Btn, SourceChip, Card, Screen, GoogleG, fmtDate } from "./ui";
 import { CarTop } from "./car";
@@ -538,6 +538,7 @@ export function BookingScreen({ trip: initialTrip, transcript = "", onBooked }: 
   const [offers0, setOffers0] = useState<{ baseOfferId: string; baseTrip: Trip; upsell?: PreparedBooking["upsell"]; extraDay?: PreparedBooking["extraDay"] } | null>(null);
   const [picked, setPicked] = useState({ upsell: false, day: false });
   const [applied, setApplied] = useState({ upsell: false, day: false });
+  const [showPrice, setShowPrice] = useState(false);
   const [switching, setSwitching] = useState("");
   const [state, setState] = useState<"edit" | "preparing" | "review" | "confirming" | "error">("edit");
   const [booking, setBooking] = useState<PreparedBooking | null>(null);
@@ -631,13 +632,15 @@ export function BookingScreen({ trip: initialTrip, transcript = "", onBooked }: 
     : state === "review" ? (
       <div className="space-y-2">
         <Btn onClick={confirm} disabled={updating}>{updating ? <><Loader2 size={16} className="animate-spin" /> Updating price…</> : `Book · ${booking!.summary.total_price}`}</Btn>
-        <p className="text-center text-[10.5px] leading-snug text-ink/45">Pay at pickup. Free cancellation until 24h before. By booking you accept SIXT&apos;s rental terms.</p>
+        <button onClick={() => setShowPrice(true)} className="flex w-full items-center justify-center gap-1 text-[12px] font-semibold text-ink/70 hover:text-ink"><Receipt size={13} /> See price details</button>
+        <p className="text-center text-[10.5px] leading-snug text-ink/45">Pay at check-in, not now. Free cancellation until 24h before. By booking you accept SIXT&apos;s rental terms.</p>
       </div>
     )
     : state === "confirming" ? <Btn disabled><Loader2 size={16} className="animate-spin" /> Booking…</Btn>
     : <Btn variant="dark" onClick={() => setState("edit")}>Try again</Btn>;
 
   return (
+    <>
     <Screen footer={footer}>
       <Header title={trip.pickupQuery.value} sub={`${fmtDate(trip.pickupDate.value)} → ${fmtDate(trip.returnDate.value)} · ${people} travellers · ${trip.bags.value} bags`} kicker="Step 2 of 3" />
       <div className="space-y-3 px-5">
@@ -686,6 +689,8 @@ export function BookingScreen({ trip: initialTrip, transcript = "", onBooked }: 
         )}
       </div>
     </Screen>
+    {showPrice && booking && <PriceSheet summary={booking.summary} onClose={() => setShowPrice(false)} />}
+    </>
   );
 }
 
@@ -938,8 +943,11 @@ function Row({ icon, title, sub, reason }: { icon: React.ReactNode; title: strin
 
 // ---------------------------------------------------------------- Confirmed
 export function Confirmed({ b, reservationId, onNext }: { b: PreparedBooking; reservationId: string; onNext: () => void }) {
+  const [showPrice, setShowPrice] = useState(false);
   return (
-    <Screen footer={<Btn variant="dark" onClick={onNext}>Done</Btn>}>
+    <>
+    {showPrice && <PriceSheet summary={b.summary} onClose={() => setShowPrice(false)} />}
+    <Screen footer={<div className="space-y-2"><Btn variant="dark" onClick={onNext}>Done</Btn><button onClick={() => setShowPrice(true)} className="flex w-full items-center justify-center gap-1 text-[12px] font-semibold text-ink/60 hover:text-ink"><Receipt size={13} /> Price details</button></div>}>
       <div className="px-5 pt-6">
         <div className="fade-up flex h-16 w-16 items-center justify-center rounded-full bg-emerald-500 text-white shadow-[0_8px_24px_-6px_rgba(16,185,129,.6)]"><Check size={32} strokeWidth={3} /></div>
         <h1 className="mt-5 text-[30px] font-black uppercase leading-none">You&apos;re booked</h1>
@@ -961,6 +969,7 @@ export function Confirmed({ b, reservationId, onNext }: { b: PreparedBooking; re
         </Card>
       </div>
     </Screen>
+    </>
   );
 }
 const Line = ({ k, v }: { k: string; v: string }) => (
@@ -972,6 +981,7 @@ export function Lot({ trip, b, mode, pinned, onTake }: { trip: Trip; b: Prepared
   const [cars, setCars] = useState<LotCar[] | null>(null);
   const [missing, setMissing] = useState("");
   const [sel, setSel] = useState<LotCar | null>(null);
+  const [paying, setPaying] = useState(false);
 
   useEffect(() => {
     fetch("/api/lot", { method: "POST", body: JSON.stringify({ trip, booked: b.offer, offers: b.offers }) })
@@ -991,10 +1001,11 @@ export function Lot({ trip, b, mode, pinned, onTake }: { trip: Trip; b: Prepared
     mode === "checkin" ? (
       <Btn variant="dark" disabled={!sel} onClick={() => sel && onTake(sel)}>{sel ? <><Pin size={16} /> Pin the {sel.title}</> : "Tap an orange car"}</Btn>
     ) : (
-      <Btn disabled={!sel} onClick={() => sel && onTake(sel)}>{sel ? `Take this car · ${sel.spot}` : "Tap an orange car"}</Btn>
+      <Btn disabled={!sel} onClick={() => sel && setPaying(true)}>{sel ? `Take this car · ${sel.spot}` : "Tap an orange car"}</Btn>
     );
 
   return (
+    <>
     <Screen footer={footer}>
       <Header
         title={mode === "checkin" ? "Check-in is open" : "Pick your car"}
@@ -1049,6 +1060,8 @@ export function Lot({ trip, b, mode, pinned, onTake }: { trip: Trip; b: Prepared
         </Card>
       )}
     </Screen>
+    {paying && sel && <PaymentSheet b={b} car={sel} days={days} onCancel={() => setPaying(false)} onPaid={() => onTake(sel)} />}
+    </>
   );
 }
 
@@ -1285,5 +1298,139 @@ export function WalkAround({ car, reservationId, onDone }: { car: LotCar; reserv
         </Card>
       </div>
     </Screen>
+  );
+}
+
+// ---------------------------------------------------------------- Price details (SIXT's own breakdown)
+const eur = (n: number) => `€${n.toLocaleString("en-GB", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+const totalOf = (t: string) => parseFloat(String(t).replace(/[^0-9.]/g, "")) || 0;
+
+function PriceSheet({ summary, extra, onClose }: { summary: PreparedBooking["summary"]; extra?: { label: string; amount: number }; onClose: () => void }) {
+  const groups = (summary.price_breakdown ?? []).filter((g) => g.type !== "TOTAL" && g.lines.length);
+  const total = totalOf(summary.total_price) + (extra?.amount ?? 0);
+  return (
+    <div className="absolute inset-0 z-30 flex flex-col justify-end bg-black/40" onClick={onClose}>
+      <div className="sheet max-h-[85%] overflow-y-auto rounded-t-[28px] bg-white px-5 pb-8 pt-3 text-ink" onClick={(e) => e.stopPropagation()}>
+        <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-ink/15" />
+        <div className="flex items-center justify-between">
+          <p className="text-[18px] font-black uppercase tracking-tight">Price details</p>
+          <button onClick={onClose} aria-label="Close" className="rounded-full bg-ink/5 p-1.5 hover:bg-ink/10"><X size={16} /></button>
+        </div>
+        <p className="mt-0.5 text-[12px] text-ink/50">{summary.pickup_location} · {fmtDate(summary.pickup_at)} → {fmtDate(summary.return_at)}</p>
+        <div className="mt-4 space-y-4">
+          {groups.length === 0 && <p className="text-[13px] text-ink/55">SIXT didn&apos;t send a line-by-line breakdown for this booking.</p>}
+          {groups.map((g) => (
+            <div key={g.type + g.title}>
+              <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-ink/40">{g.title}</p>
+              {g.lines.map((l, i) => (
+                <div key={i} className="flex justify-between gap-3 py-0.5 text-[13px]"><span className="text-ink/70">{l.description}</span><span className="shrink-0 font-medium tabular-nums">{eur(l.amount)}</span></div>
+              ))}
+            </div>
+          ))}
+          {extra && extra.amount > 0 && (
+            <div>
+              <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-ink/40">At check-in</p>
+              <div className="flex justify-between gap-3 py-0.5 text-[13px]"><span className="text-ink/70">{extra.label}</span><span className="font-medium tabular-nums">{eur(extra.amount)}</span></div>
+            </div>
+          )}
+        </div>
+        <div className="mt-4 flex items-baseline justify-between border-t border-ink/10 pt-3">
+          <span className="text-[14px] font-bold">Total</span>
+          <span className="text-[22px] font-black tabular-nums">{eur(total)}</span>
+        </div>
+        <div className="mt-3 space-y-1.5 rounded-2xl bg-paper p-3 text-[12px] text-ink/65">
+          <p className="flex gap-2"><CreditCard size={14} className="mt-0.5 shrink-0" /> Charged at check-in, when you take the car. Nothing is charged when you book.</p>
+          <p className="flex gap-2"><Lock size={14} className="mt-0.5 shrink-0" /> Refundable deposit held on your card at check-in, released after return.</p>
+          <p className="flex gap-2"><Clock size={14} className="mt-0.5 shrink-0" /> Free cancellation until 24h before pickup.</p>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------- Payment at check-in
+function PaymentSheet({ b, car, days, onCancel, onPaid }: { b: PreparedBooking; car: LotCar; days: number; onCancel: () => void; onPaid: () => void }) {
+  const [phase, setPhase] = useState<"confirm" | "auth" | "transfer" | "done">("confirm");
+  const [shown, setShown] = useState(0);
+  const [details, setDetails] = useState(false);
+  const extra = car.extraPerDay * days;
+  const amount = Math.round((totalOf(b.summary.total_price) + extra) * 100) / 100;
+  const deposit = car.extraPerDay > 20 ? 800 : 500;
+
+  function pay() {
+    setPhase("auth");
+    setTimeout(() => {
+      setPhase("transfer");
+      const t0 = performance.now();
+      const tick = (now: number) => {
+        const k = Math.min(1, (now - t0) / 1600);
+        setShown(Math.round(amount * (1 - Math.pow(1 - k, 3)) * 100) / 100);
+        if (k < 1) requestAnimationFrame(tick); else setTimeout(() => setPhase("done"), 250);
+      };
+      requestAnimationFrame(tick);
+    }, 1300);
+  }
+
+  return (
+    <div className="absolute inset-0 z-30 flex flex-col justify-end bg-black/45">
+      {details && <PriceSheet summary={b.summary} extra={extra ? { label: `${car.title} instead of your class, ${days} days`, amount: extra } : undefined} onClose={() => setDetails(false)} />}
+      <div className="sheet rounded-t-[28px] bg-white px-5 pb-8 pt-3 text-ink">
+        <div className="mx-auto mb-4 h-1 w-10 rounded-full bg-ink/15" />
+        {phase === "confirm" && (
+          <>
+            <div className="flex items-center justify-between">
+              <p className="text-[18px] font-black uppercase tracking-tight">Check in &amp; pay</p>
+              <button onClick={onCancel} aria-label="Close" className="rounded-full bg-ink/5 p-1.5 hover:bg-ink/10"><X size={16} /></button>
+            </div>
+            <div className="mt-4 space-y-2 text-[13px]">
+              <div className="flex justify-between"><span className="text-ink/55">{car.title} · spot {car.spot}</span><span className="font-medium">{days} days</span></div>
+              <div className="flex justify-between"><span className="text-ink/55">Your rental</span><span className="font-medium tabular-nums">{eur(totalOf(b.summary.total_price))}</span></div>
+              {extra > 0 && <div className="flex justify-between"><span className="text-ink/55">Upgrade on the lot</span><span className="font-medium tabular-nums">{eur(extra)}</span></div>}
+              <div className="flex justify-between border-t border-ink/10 pt-2 text-[15px]"><span className="font-bold">Pay now</span><span className="font-black tabular-nums">{eur(amount)}</span></div>
+              <div className="flex justify-between text-[12px]"><span className="text-ink/55">Deposit (held, not charged)</span><span className="tabular-nums text-ink/70">{eur(deposit)}</span></div>
+            </div>
+            <button onClick={() => setDetails(true)} className="mt-2 flex items-center gap-1 text-[12px] font-semibold text-ink/60 hover:text-ink"><Receipt size={13} /> See price details</button>
+            <div className="mt-4 flex items-center gap-3 rounded-2xl border border-ink/10 p-3">
+              <span className="flex h-9 w-14 items-center justify-center rounded-md bg-gradient-to-br from-[#1a1f71] to-[#2b3a9b] text-[11px] font-black italic text-white">VISA</span>
+              <div className="flex-1"><p className="text-[13px] font-semibold">Visa •••• 4417</p><p className="text-[11px] text-ink/50">From your SIXT ID</p></div>
+              <Check size={16} className="text-emerald-600" />
+            </div>
+            <button onClick={pay} className="mt-4 flex w-full items-center justify-center gap-2 rounded-2xl bg-black py-4 text-[15px] font-semibold text-white active:scale-[.98]">
+              <ScanFace size={18} /> Pay {eur(amount)}
+            </button>
+          </>
+        )}
+        {phase === "auth" && (
+          <div className="flex flex-col items-center py-8">
+            <div className="relative flex h-24 w-24 items-center justify-center">
+              <span className="absolute inset-0 animate-ping rounded-3xl border-2 border-sixt/40" />
+              <ScanFace size={64} strokeWidth={1.3} className="text-ink" />
+            </div>
+            <p className="mt-4 text-[15px] font-semibold">Confirm with Face ID</p>
+          </div>
+        )}
+        {phase === "transfer" && (
+          <div className="flex flex-col items-center py-6">
+            <div className="flex w-full items-center justify-between px-2">
+              <span className="flex h-12 w-20 items-center justify-center rounded-lg bg-gradient-to-br from-[#1a1f71] to-[#2b3a9b] text-[12px] font-black italic text-white shadow">VISA</span>
+              <div className="relative mx-3 h-1 flex-1 overflow-hidden rounded-full bg-ink/10">
+                <span className="pay-flow absolute inset-y-0 w-1/3 rounded-full bg-sixt" />
+              </div>
+              <span className="flex h-12 w-20 items-center justify-center rounded-lg bg-sixt text-[14px] font-black text-white shadow">SIXT</span>
+            </div>
+            <p className="mt-6 text-[34px] font-black tabular-nums">{eur(shown)}</p>
+            <p className="text-[12px] text-ink/50">Paying SIXT from Visa •••• 4417…</p>
+          </div>
+        )}
+        {phase === "done" && (
+          <div className="flex flex-col items-center py-4 text-center">
+            <span className="fade-up flex h-16 w-16 items-center justify-center rounded-full bg-emerald-500 text-white shadow-[0_8px_24px_-6px_rgba(16,185,129,.6)]"><Check size={32} strokeWidth={3} /></span>
+            <p className="mt-3 text-[22px] font-black uppercase">Paid {eur(amount)}</p>
+            <p className="mt-1 text-[12.5px] text-ink/55">Visa •••• 4417 · {eur(deposit)} deposit on hold until you return the car</p>
+            <div className="mt-5 w-full"><Btn onClick={onPaid}>Get my key</Btn></div>
+          </div>
+        )}
+      </div>
+    </div>
   );
 }

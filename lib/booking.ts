@@ -134,6 +134,7 @@ export async function prepareBooking(trip: Trip, note: string, driver: Driver, o
       return_location: s.return_location,
       payment_plan: s.payment_plan,
       terms: s.terms ?? [],
+      price_breakdown: s.price_breakdown ?? [],
       vehicle: s.vehicle ?? { title: offer.title, sub_title: offer.subtitle, image: offer.image },
     },
     trace,
@@ -216,7 +217,7 @@ export async function updateBooking(bookingId: string, packageId: string, addOns
     summary: {
       total_price: s.total_price, pickup_at: s.pickup_at, return_at: s.return_at,
       pickup_location: s.pickup_location, return_location: s.return_location,
-      payment_plan: s.payment_plan, terms: s.terms ?? [], vehicle: s.vehicle,
+      payment_plan: s.payment_plan, terms: s.terms ?? [], price_breakdown: s.price_breakdown ?? [], vehicle: s.vehicle,
     },
     trace,
   };

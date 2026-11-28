@@ -77,6 +77,7 @@ export type PreparedBooking = {
     return_location: string;
     payment_plan: string;
     terms: Term[];
+    price_breakdown?: PriceGroup[];
     vehicle: { title: string; sub_title: string; image?: string };
   };
   trace: TraceStep[];
@@ -106,3 +107,5 @@ export type ProtectionOption = { id: string; name: string; price_label: string; 
 export type Upsell = { offer: Offer; extraTotal: number; pct: number; reason: string; basedOn: number };
 export type ExtraDay = { days: number; newReturnDate: string; extraTotal: number };
 export type PrepareOptions = { offerId?: string; packageId?: string; addOns?: AddOnChoice[] };
+
+export type PriceGroup = { type: string; title: string; lines: { description: string; amount: number; currency: string }[] };

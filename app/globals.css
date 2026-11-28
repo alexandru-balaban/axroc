@@ -34,3 +34,6 @@ body {
 .you-pulse { animation: you 1.8s ease-out infinite; transform-box: fill-box; transform-origin: center; }
 @keyframes sheet { from { transform: translateY(16px); opacity: 0; } to { transform: none; opacity: 1; } }
 .sheet { animation: sheet 0.3s ease-out both; }
+
+@keyframes pay-flow { from { left: -35%; } to { left: 100%; } }
+.pay-flow { animation: pay-flow 0.7s ease-in-out infinite; }

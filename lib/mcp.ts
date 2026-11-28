@@ -118,7 +118,24 @@ async function mockTool(name: string, args: any): Promise<any> {
         const p = parseFloat(ad?.price_label ?? "0");
         return sum + p * a.quantity * (ad?.price_label.includes("day") ? days : 1);
       }, 0) + (protectionFx.find((p) => p.id === s.pkg)?.price ?? 0) * days;
+      // Breakdown in the same shape the real GetBookingSummary returns; lines add up to the total
+      const carTotal = mockBookingTotal[args.booking_id] || o.price_total.display_amount.value;
+      const r2 = (n: number) => Math.round(n * 100) / 100;
+      const locFee = r2(carTotal * 0.12), regFee = r2(days * 2.99);
+      const pkg = protectionFx.find((p) => p.id === s.pkg);
+      const price_breakdown = [
+        { type: "RENTAL_CHARGES", title: "Rental charges", lines: [{ description: `${days} rental days x €${r2((carTotal - locFee - regFee) / days)}`, amount: r2(carTotal - locFee - regFee), currency: "EUR" }] },
+        ...(pkg && pkg.price ? [{ type: "PROTECTION", title: "Protection", lines: [{ description: `${pkg.name}, ${days} days`, amount: r2(pkg.price * days), currency: "EUR" }] }] : []),
+        ...(s.addons.some((a) => a.quantity > 0) ? [{ type: "EXTRAS", title: "Extras", lines: s.addons.filter((a) => a.quantity > 0).map((a) => {
+          const ad = addonsFx.find((x) => x.charge_code === a.charge_code)!;
+          const perDay = ad.price_label.includes("day");
+          return { description: `${ad.title}${a.quantity > 1 ? ` x${a.quantity}` : ""}${perDay ? `, ${days} days` : ""}`, amount: r2(parseFloat(ad.price_label) * a.quantity * (perDay ? days : 1)), currency: "EUR" };
+        }) }] : []),
+        { type: "FEES_AND_TAXES", title: "Taxes and fees", lines: [{ description: "Premium location fee", amount: locFee, currency: "EUR" }, { description: "Registration fee", amount: regFee, currency: "EUR" }] },
+        { type: "TOTAL", title: "Total", lines: [{ description: "Total (incl. VAT)", amount: r2(carTotal + extra), currency: "EUR" }] },
+      ];
       return {
+        price_breakdown,
         booking_id: args.booking_id,
         vehicle: { title: o.title, sub_title: o.subtitle, image: o.vehicle_images_v2[0].images[0].medium_url },
         pickup_at: mockDates.pu, return_at: mockDates.ret,

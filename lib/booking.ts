@@ -3,54 +3,71 @@ import { chooseAddOns, recommendProtection } from "./ai";
 import type { AddOn, AddOnChoice, Driver, ExtraDay, Offer, PreparedBooking, PrepareOptions, ProtectionOption, Trip, TraceStep, Upsell } from "./types";
 import { askJson } from "./llm";
 import { historyProfile, PAST_RENTALS } from "./history";
+import { buildOfferRequest, missingRequired } from "./offers-request";
+import { ruleSearchOptions } from "./ai";
+import { pickBranch } from "./locations";
 
 const LANG = "en";
 
-async function selectLocation(query: string, purpose: 1 | 2, trace: TraceStep[]) {
-  const s = await callTool<any>("SuggestLocations", { query, language: LANG }, trace, `Search “${query}”`);
-  const loc = s.suggestions?.find((x: any) => x.location?.is_sixt_branch) ?? s.suggestions?.[0];
-  if (!loc) throw new Error(`No SIXT branch found for “${query}”`);
+/** The branch picked on the trip page if it still matches the place, otherwise the best branch by rules. */
+async function selectLocation(trip: Trip, purpose: 1 | 2, note: string, trace: TraceStep[]) {
+  const query = purpose === 1 ? trip.pickupQuery.value : trip.returnQuery.value;
+  const known = purpose === 1 ? trip.pickupBranch : trip.returnBranch;
+  const branch = known && known.title === query ? known : (await pickBranch(query, trip, note, { trace, purpose: purpose === 1 ? "pickup" : "return" }))?.branch;
+  if (!branch) throw new Error(`No SIXT branch found for “${query}”`);
   const sel = await callTool<any>(
     "SelectLocation",
-    { location_id: loc.location.location_id, location_purpose: purpose, vehicle_type: 1, language: LANG },
+    { location_id: branch.id, location_purpose: purpose, vehicle_type: 1, language: LANG },
     trace,
-    `Select ${loc.location.title}`,
+    `Select ${branch.title}`,
   );
-  return { id: sel.location_selection_id as string, title: (sel.title ?? loc.location.title) as string };
+  return { id: sel.location_selection_id as string, title: (sel.title ?? branch.title) as string };
 }
 
 function normalizeOffer(o: any): Offer {
   return { ...o, image: o.image ?? o.vehicle_images_v2?.[0]?.images?.[0]?.medium_url };
 }
 
-/** Pick the size class for the group: enough seats, room for bags, prefer automatic, then cheapest. */
-function pickOffer(offers: Offer[], trip: Trip): Offer {
+/**
+ * Pick the car for the group. Lowest score wins; the tiers are far apart, so each one only breaks ties of the one above:
+ *   1000 each: must fit — enough seats, room for the bags (one bag less is fine)
+ *    100 each: what the search asked for — car class, gearbox, electric (SIXT filters on these, this catches what slips through)
+ *     10:      no gearbox asked for → prefer automatic
+ *    < 1:      cheapest
+ * Navigation is not scored: offers carry no GPS field, so it is only handled by has_navigation in the GetOffers request.
+ */
+export function pickOffer(offers: Offer[], trip: Trip, search: Record<string, unknown> = {}): Offer {
+  const people = trip.adults.value + trip.children.value.length;
   const bags = trip.bags.value;
+  const groups = Array.isArray(search.car_group_types) ? (search.car_group_types as string[]) : [];
+  const gearbox = search.transmission_type === "automatic" || search.transmission_type === "manual" ? search.transmission_type : undefined;
+  const maxPrice = Math.max(...offers.map((o) => o.price_total.display_amount.value), 1);
   const score = (o: Offer) =>
-    (o.bags_count >= bags - 1 ? 0 : 1000) + (o.transmission_type === "automatic" ? 0 : 100) + o.price_total.display_amount.value / 1000;
+    (o.passengers_count >= people ? 0 : 1000) +
+    (o.bags_count >= bags - 1 ? 0 : 1000) +
+    (groups.length && !groups.includes(o.group_type) ? 100 : 0) +
+    (gearbox && o.transmission_type !== gearbox ? 100 : 0) +
+    (search.show_electric_only === true && !o.is_electric ? 100 : 0) +
+    (!gearbox && o.transmission_type !== "automatic" ? 10 : 0) +
+    o.price_total.display_amount.value / (maxPrice + 1);
   return [...offers].sort((a, b) => score(a) - score(b))[0];
 }
 
 export async function prepareBooking(trip: Trip, note: string, driver: Driver, opts: PrepareOptions = {}): Promise<PreparedBooking> {
   const trace: TraceStep[] = [];
   const people = trip.adults.value + trip.children.value.length;
+  const missing = missingRequired(trip);
+  if (missing.length) throw new Error(`Missing ${missing.map((m) => m.label.toLowerCase()).join(", ")}`);
 
-  const pickup = await selectLocation(trip.pickupQuery.value, 1, trace);
+  const pickup = await selectLocation(trip, 1, note, trace);
   const ret =
     trip.returnQuery.value.trim().toLowerCase() === trip.pickupQuery.value.trim().toLowerCase()
       ? pickup
-      : await selectLocation(trip.returnQuery.value, 2, trace);
+      : await selectLocation(trip, 2, note, trace);
 
-  const search = {
-    pickup_location_selection_id: pickup.id,
-    return_location_selection_id: ret.id,
-    pickup_date: trip.pickupDate.value,
-    return_date: trip.returnDate.value,
-    pickup_time: trip.pickupTime.value,
-    return_time: trip.returnTime.value,
-    min_passengers_count: people,
-    language: LANG,
-  };
+  // GetOffers request from docs/get-offers.request.template.json: required fields from the trip, presets kept unless
+  // the input changed them, optional filters only where the trip page showed a reason for them.
+  const { request: search } = buildOfferRequest(trip, opts.search ?? ruleSearchOptions(trip, note), { pickup: pickup.id, ret: ret.id });
   const offersRes = await callTool<any>("GetOffers", search, trace, `Find cars for ${people} people`);
   let offers: Offer[] = (offersRes.offers ?? []).map(normalizeOffer);
   if (offersRes.has_more) {
@@ -59,7 +76,7 @@ export async function prepareBooking(trip: Trip, note: string, driver: Driver, o
     offers = [...offers, ...((p2?.offers ?? []) as any[]).map(normalizeOffer)];
   }
   if (!offers.length) throw new Error("No cars available for these dates");
-  const offer = (opts.offerId && offers.find((o) => o.offer_id === opts.offerId)) || pickOffer(offers, trip);
+  const offer = (opts.offerId && offers.find((o) => o.offer_id === opts.offerId)) || pickOffer(offers, trip, search);
   const days = rentalDays(trip);
 
   // Upsell 1: a better car, 10-15% more, picked from what this customer rented before

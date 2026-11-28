@@ -88,6 +88,12 @@ export function Btn({ children, onClick, variant = "primary", disabled }: { chil
 }
 
 export function SourceChip({ source }: { source: Source }) {
+  if (source.kind === "missing")
+    return (
+      <span className="inline-flex items-center gap-1 rounded-full bg-red-50 px-2 py-0.5 text-[12px] font-medium text-red-700">
+        {source.label}
+      </span>
+    );
   if (source.kind === "assumed")
     return (
       <span className="inline-flex items-center gap-1 rounded-full border border-dashed border-ink/30 px-2 py-0.5 text-[12px] font-medium text-ink-2">

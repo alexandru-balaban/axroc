@@ -1,0 +1,261 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://axroc.example/booking-request.schema.json",
+  "title": "BookingRequest",
+  "description": "Everything needed to book a SIXT car through the SIXT MCP server. One tool fills it in (from emails, profile, rules or the customer); another reads it and makes the MCP calls. `x-mcp` on each field says which tool and parameter it feeds.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["pickup_location", "pickup_datetime", "return_datetime", "passengers", "driver"],
+  "properties": {
+    "$schema": { "type": "string", "description": "Optional pointer to this schema, for editor autocomplete." },
+
+    "pickup_location": {
+      "description": "Where the car is picked up. `query` is free text for SuggestLocations; `branch_id` (BRANCH:<id>) skips the search once known.",
+      "$ref": "#/$defs/location",
+      "x-mcp": { "tool": "SuggestLocations → SelectLocation", "param": "query → location_id", "location_purpose": 1 }
+    },
+    "return_location": {
+      "description": "Where the car is returned. null = same as pickup.",
+      "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/location" }],
+      "default": null,
+      "x-mcp": { "tool": "SuggestLocations → SelectLocation", "param": "query → location_id", "location_purpose": 2 }
+    },
+    "pickup_datetime": {
+      "description": "Local time at the branch, YYYY-MM-DDTHH:MM.",
+      "$ref": "#/$defs/local_datetime",
+      "x-mcp": { "tool": "GetOffers", "param": ["pickup_date", "pickup_time"] }
+    },
+    "return_datetime": {
+      "description": "Local time at the branch, YYYY-MM-DDTHH:MM. Billed in 24h blocks from pickup.",
+      "$ref": "#/$defs/local_datetime",
+      "x-mcp": { "tool": "GetOffers", "param": ["return_date", "return_time"] }
+    },
+    "vehicle_type": {
+      "type": "string",
+      "enum": ["car", "truck"],
+      "default": "car",
+      "x-mcp": { "tool": "SelectLocation, GetOffers", "param": "vehicle_type", "map": { "car": 1, "truck": 2 } }
+    },
+    "driver_age": {
+      "type": ["integer", "null"],
+      "minimum": 18,
+      "default": null,
+      "description": "Main driver's age at pickup. Affects price (young driver surcharge) and allowed car classes.",
+      "x-mcp": { "tool": "GetOffers", "param": "driver_age" }
+    },
+
+    "passengers": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Everyone in the car, children included.",
+      "x-mcp": { "tool": "GetOffers", "param": "min_passengers_count" }
+    },
+    "bags": {
+      "type": ["integer", "null"],
+      "minimum": 0,
+      "default": null,
+      "description": "Checked + cabin bags (count a stroller as one).",
+      "x-mcp": { "tool": "GetOffers", "param": "min_bags_count" }
+    },
+    "transmission": {
+      "type": ["string", "null"],
+      "enum": ["automatic", "manual", null],
+      "default": null,
+      "description": "null = either.",
+      "x-mcp": { "tool": "GetOffers", "param": "transmission_type" }
+    },
+    "electric_only": {
+      "type": "boolean",
+      "default": false,
+      "x-mcp": { "tool": "GetOffers", "param": "show_electric_only" }
+    },
+    "built_in_navigation": {
+      "type": "boolean",
+      "default": false,
+      "description": "Filter for cars that have GPS built in (not the paid extra, see `gps_carplay`).",
+      "x-mcp": { "tool": "GetOffers", "param": "has_navigation" }
+    },
+    "car_groups": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/car_group" },
+      "uniqueItems": true,
+      "default": [],
+      "description": "Acceptable car classes, most preferred first. Empty = any.",
+      "x-mcp": { "tool": "GetOffers", "param": "car_group_types" }
+    },
+    "price_preference": {
+      "type": "string",
+      "enum": ["cheapest", "default", "premium"],
+      "default": "cheapest",
+      "description": "How to pick among offers that pass the filters.",
+      "x-mcp": { "tool": "GetOffers", "param": { "cheapest": "show_cheapest_only", "premium": "show_most_expensive" } }
+    },
+    "offer_id": {
+      "type": ["string", "null"],
+      "default": null,
+      "description": "Set only if a specific offer was already chosen from GetOffers (expires ~60 min). null = the caller picks using the fields above.",
+      "x-mcp": { "tool": "CreateBooking", "param": "offer_id" }
+    },
+
+    "mileage_plan": {
+      "type": "string",
+      "enum": ["auto", "unlimited", "limited"],
+      "default": "auto",
+      "description": "auto = keep what the server pre-selects (it does when only one plan exists).",
+      "x-mcp": { "tool": "GetMileagePlans → ConfigureMileagePlan", "param": "plan_number", "match_on": "title" }
+    },
+    "protection_package": {
+      "type": "string",
+      "enum": ["none", "basic", "smart", "all_inclusive"],
+      "default": "none",
+      "description": "none: deductible up to full car value · basic: collision + theft, deductible up to €2,800 · smart: + tyres & glass, no deductible · all_inclusive: + interior + roadside help, no deductible.",
+      "x-mcp": {
+        "tool": "GetProtectionPackages → ConfigureAddOns",
+        "param": "packages",
+        "match_on": "name",
+        "map": { "none": "No extra protection", "basic": "Basic Protection", "smart": "Smart Protection", "all_inclusive": "All Inclusive Protection" }
+      }
+    },
+    "protection_extras": {
+      "type": "array",
+      "uniqueItems": true,
+      "default": [],
+      "description": "Single protection products, booked with or without a package. Don't repeat what the package already covers.",
+      "items": {
+        "type": "string",
+        "enum": ["collision", "theft", "tyres_glass", "interior", "roadside_help", "deductible_1100", "zero_deductible_damage", "zero_deductible_damage_theft"]
+      },
+      "x-mcp": {
+        "tool": "ConfigureAddOns",
+        "param": "product_options[].charge_code (quantity 1)",
+        "map": { "collision": "V", "theft": "D", "tyres_glass": "TG", "interior": "BQ", "roadside_help": "BC", "deductible_1100": "BE", "zero_deductible_damage": "GF", "zero_deductible_damage_theft": "BF" }
+      }
+    },
+
+    "child_seats": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Number of each seat (max 3 each). baby: 0–4 y · child: ~15 months–12 y · booster: 8–12 y.",
+      "properties": {
+        "baby": { "type": "integer", "minimum": 0, "maximum": 3, "default": 0 },
+        "child": { "type": "integer", "minimum": 0, "maximum": 3, "default": 0 },
+        "booster": { "type": "integer", "minimum": 0, "maximum": 3, "default": 0 }
+      },
+      "default": {},
+      "x-mcp": { "tool": "ConfigureAddOns", "param": "product_options", "map": { "baby": "BS", "child": "CS", "booster": "BO" } }
+    },
+    "additional_drivers": {
+      "type": "integer", "minimum": 0, "maximum": 18, "default": 0,
+      "x-mcp": { "tool": "ConfigureAddOns", "param": "product_options", "charge_code": "AD" }
+    },
+    "cross_border": {
+      "type": "boolean", "default": false,
+      "description": "Needed to drive into another country (one-time fee).",
+      "x-mcp": { "tool": "ConfigureAddOns", "param": "product_options", "charge_code": "UF" }
+    },
+    "toll_pass": {
+      "type": "boolean", "default": false,
+      "description": "Telepass / express lanes, unlimited tolls (Italy).",
+      "x-mcp": { "tool": "ConfigureAddOns", "param": "product_options", "charge_code": "T1" }
+    },
+    "gps_carplay": {
+      "type": "boolean", "default": false,
+      "x-mcp": { "tool": "ConfigureAddOns", "param": "product_options", "charge_code": "NG" }
+    },
+    "comfort_features": {
+      "type": "boolean", "default": false,
+      "description": "Parking assistance + Bluetooth.",
+      "x-mcp": { "tool": "ConfigureAddOns", "param": "product_options", "charge_code": "CM" }
+    },
+    "ski_racks": {
+      "type": "integer", "minimum": 0, "maximum": 3, "default": 0,
+      "x-mcp": { "tool": "ConfigureAddOns", "param": "product_options", "charge_code": "SR" }
+    },
+    "receipt_by_mail": {
+      "type": "boolean", "default": false,
+      "x-mcp": { "tool": "ConfigureAddOns", "param": "product_options", "charge_code": "P1" }
+    },
+
+    "driver": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["first_name", "last_name", "email", "phone_number", "date_of_birth"],
+      "properties": {
+        "first_name": { "type": "string" },
+        "last_name": { "type": "string" },
+        "email": { "type": "string", "format": "email" },
+        "phone_number": { "type": "string", "pattern": "^\\+", "description": "With country code, e.g. +49 151 12345678." },
+        "date_of_birth": { "type": "string", "format": "date" },
+        "street": { "type": "string" },
+        "city": { "type": "string" },
+        "zip_code": { "type": "string" },
+        "country_code": { "type": "string", "pattern": "^[A-Z]{2}$" },
+        "company": { "type": "string" },
+        "tax_id": { "type": "string", "description": "Only if the server asks, e.g. Italian codice fiscale." }
+      },
+      "x-mcp": { "tool": "ConfigureDriver", "param": "same names" }
+    },
+
+    "whatsapp_updates": {
+      "type": ["boolean", "null"],
+      "default": null,
+      "description": "The customer's answer. null = not asked yet (must be answered before confirming).",
+      "x-mcp": { "tool": "ConfirmBooking", "param": "consent_ids", "map": { "true": "TEXT_MESSAGE_V2", "false": "NO_SMS" } }
+    },
+    "accepted_terms": {
+      "type": "boolean",
+      "default": false,
+      "description": "Customer saw and accepted the terms listed by GetBookingSummary. Required terms are sent as consent_ids.",
+      "x-mcp": { "tool": "ConfirmBooking", "param": "consent_ids" }
+    },
+    "agreed_total_price": {
+      "type": ["string", "null"],
+      "pattern": "^\\d+(\\.\\d{2})? [A-Z]{3}$",
+      "default": null,
+      "description": "Exactly GetBookingSummary.total_price as the customer approved it, e.g. \"140.96 EUR\". null = only prepare, don't confirm.",
+      "x-mcp": { "tool": "ConfirmBooking", "param": "agreed_total_price (+ confirmed: true)" }
+    },
+
+    "currency": {
+      "type": "string", "pattern": "^[A-Z]{3}$", "default": "EUR",
+      "x-mcp": { "tool": "all", "param": "currency" }
+    },
+    "language": {
+      "type": "string", "default": "en",
+      "description": "BCP-47, e.g. en, de, it.",
+      "x-mcp": { "tool": "all", "param": "language" }
+    }
+  },
+
+  "$defs": {
+    "location": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["query"],
+      "properties": {
+        "query": { "type": "string", "description": "e.g. \"Rome Fiumicino Airport\"" },
+        "branch_id": { "type": ["string", "null"], "pattern": "^BRANCH:\\d+$", "default": null }
+      }
+    },
+    "local_datetime": {
+      "type": "string",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}$"
+    },
+    "car_group": {
+      "type": "string",
+      "enum": [
+        "MINI_SEDAN", "SMALL_SEDAN", "SMALL_SEDAN_AUTOMATIC", "ECONOMY_SEDAN", "HATCHBACK", "SEDAN", "MIDSIZE_SEDAN",
+        "FULL_SIZE_SEDAN", "SMALL_PREMIUM_SEDAN", "PREMIUM_SEDAN", "SPECIAL_SEDAN", "SPECIAL_HYBRID_SEDAN", "LUXURY_SEDAN",
+        "LARGE_LUXURY_SEDAN", "FULL_SIZE_LUXURY_SEDAN", "SPECIAL_LUXURY_SEDAN", "ULTRA_LUXURY_SEDAN", "ELECTRIC_SEDAN",
+        "STATION_WAGON", "SMALL_ESTATE", "MIDSIZE_ESTATE", "FULL_SIZE_ESTATE", "PREMIUM_ESTATE", "LUXURY_ESTATE",
+        "SMALL_SUV", "SUV", "MIDSIZE_SUV", "FULL_SIZE_SUV", "LARGE_FULL_SIZE_SUV", "PREMIUM_SUV", "SPECIAL_SUV", "LUXURY_SUV",
+        "LARGE_LUXURY_SUV", "FULL_SIZE_LUXURY_SUV", "ULTRA_LUXURY_SUV",
+        "MINI_VAN", "VAN", "PICKUP_TRUCKS",
+        "SMALL_CONVERTIBLE", "MIDSIZE_CONVERTIBLE", "CONVERTIBLE", "SMALL_SPORTS_CONVERTIBLE", "SPECIAL_CONVERTIBLE",
+        "LUXURY_CONVERTIBLE", "ULTRA_LUXURY_CONVERTIBLE",
+        "PREMIUM_COUPE", "SPECIAL_COUPE", "LUXURY_COUPE",
+        "MIDSIZE_ELECTRIC_CAR", "PREMIUM_ELECTRIC_CAR", "LUXURY_ELECTRIC_CAR", "EXTRAORDINARY_ELECTRIC_CAR"
+      ]
+    }
+  }
+}

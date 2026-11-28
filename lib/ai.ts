@@ -1,6 +1,7 @@
 import { askJson } from "./llm";
 import type { AddOn, AddOnChoice, Trip, LotCar } from "./types";
 import type { Email } from "./inbox";
+import { TEMPLATE, CAR_GROUPS, cleanChoices, type Choice, type Choices } from "./offers-request";
 
 // ---------------------------------------------------------------------------
 // 1. Inbox → trip
@@ -155,4 +156,72 @@ function ruleWhy(c: LotCar, trip: Trip) {
     city && /suv|x1|tiguan|kodiaq/i.test(c.title) ? "bigger to park in narrow streets" : "",
   ].filter(Boolean);
   return parts.join(", ") + ".";
+}
+
+// ---------------------------------------------------------------------------
+// 5. Input (+ trip) → optional GetOffers filters (template: docs/get-offers.request.template.json)
+// ---------------------------------------------------------------------------
+const SEARCH_SYSTEM = (template: Record<string, unknown>, groups: string[]) => `You fill the optional filters of a SIXT car search (GetOffers) for one customer.
+You get the trip we understood, the customer's own words (and attached documents or emails), and the request template:
+${JSON.stringify(template)}
+"optional" = leave it out unless the input gives a clear, concrete reason to set it. A value = a preset: change it ONLY if the input says something different.
+Fields you may set (anything else is handled elsewhere):
+- car_group_types: array of car classes from ${JSON.stringify(groups)}. Change the preset only if the input points to another class
+  (skiing / snow / mountains / lots of gear → e.g. ["SUV","STATION_WAGON"]; 6+ people → ["MINI_VAN","VAN"]; a convertible, luxury or small car asked for...).
+- transmission_type: "automatic" or "manual" — if they ask for it, or the roads clearly call for it (steep mountain roads, heavy city traffic).
+- has_navigation: true only if they ask for GPS / navigation.
+- show_electric_only: true only if they want an electric car.
+- show_cheapest_only / show_most_expensive: leave both out unless the customer explicitly talks about price or class ("as cheap as possible",
+  "budget", "luxury", "something premium"). Never infer them from the trip, the group or the destination. Never both.
+- vehicle_type: 2 only if they need a van or truck to move things; otherwise leave out.
+- driver_age: set it whenever the input states the main driver's age (e.g. "I'm 31", "the driver is 24"), as an integer. Never guess it, and never use a passenger's or child's age.
+Never upsell, never set a filter "just in case". reason = one short sentence (max 15 words) in plain English, second person, naming what they said or the trip fact that led to it.
+Never use the words input, preset, template, default or filter in a reason.
+Schema: {"<field>":{"value":<value>,"reason":string}, ...}  Only include fields you set or change. {} is a valid answer.`;
+
+export async function chooseSearchOptions(trip: Trip, input: string): Promise<{ choices: Choices; ai: boolean }> {
+  const res = await askJson<Record<string, unknown>>(
+    SEARCH_SYSTEM(TEMPLATE, CAR_GROUPS),
+    JSON.stringify({
+      trip: { pickup: trip.pickupQuery.value, dates: [trip.pickupDate.value, trip.returnDate.value], adults: trip.adults.value, children: trip.children.value, bags: trip.bags.value, destination: trip.destination.value, hints: trip.hints },
+      customer_input: input.slice(0, 6000),
+    }),
+  );
+  // The SIXT ID age is applied by buildOfferRequest before these choices; a driver_age here comes from the input and replaces it.
+  if (!res) return { choices: ruleSearchOptions(trip, input), ai: false };
+  return { choices: priceLimitsOnlyIfAsked(cleanChoices(res), input), ai: true };
+}
+
+// "Cheapest 8" / "8 most expensive" cut the search to a handful of cars, so they need the customer's own words, not a model's hunch.
+const WANTS_CHEAP = /\b(cheap|cheaper|cheapest|budget|low[- ]cost|inexpensive|affordable|least expensive|save money|as little as possible)\b/i;
+const WANTS_PREMIUM = /\b(luxury|luxurious|premium|fancy|high[- ]end|most expensive|top of the range|splurge)\b/i;
+function priceLimitsOnlyIfAsked(choices: Choices, input: string): Choices {
+  const out = { ...choices };
+  if (!WANTS_CHEAP.test(input)) delete out.show_cheapest_only;
+  if (!WANTS_PREMIUM.test(input)) delete out.show_most_expensive;
+  return out;
+}
+
+/** Deterministic version of chooseSearchOptions, used when the LLM is unavailable. */
+export function ruleSearchOptions(trip: Trip, input: string): Choices {
+  const t = `${input} ${trip.destination.value} ${trip.hints.join(" ")}`.toLowerCase();
+  const people = trip.adults.value + trip.children.value.length;
+  const raw: Record<string, Choice> = {};
+  const snow = /\b(ski|skiing|snowboard|snow|dolomit|alps|slopes?)\b/.test(t);
+  if (people >= 6) raw.car_group_types = { value: ["MINI_VAN", "VAN"], reason: `${people} of you need more than five seats.` };
+  else if (/\bconvertible|cabrio\b/.test(t)) raw.car_group_types = { value: ["CONVERTIBLE", "SMALL_CONVERTIBLE"], reason: "You asked for a convertible." };
+  else if (snow) raw.car_group_types = { value: ["SUV", "STATION_WAGON"], reason: "Skiing and snowy roads: more room for gear and better grip." };
+  if (/\bautomatic\b/.test(t)) raw.transmission_type = { value: "automatic", reason: "You asked for an automatic." };
+  else if (/\bmanual\b|stick ?shift/.test(t)) raw.transmission_type = { value: "manual", reason: "You asked for a manual." };
+  else if (snow) raw.transmission_type = { value: "automatic", reason: "Steep mountain roads are easier with an automatic." };
+  if (/\b(gps|navi|navigation|sat ?nav)\b/.test(t)) raw.has_navigation = { value: true, reason: "You asked for navigation." };
+  if (/\b(electric|ev|tesla)\b/.test(t)) raw.show_electric_only = { value: true, reason: "You want an electric car." };
+  if (WANTS_CHEAP.test(input)) raw.show_cheapest_only = { value: true, reason: "You want it as cheap as possible." };
+  else if (WANTS_PREMIUM.test(input)) raw.show_most_expensive = { value: true, reason: "You asked for something premium." };
+  if (/\b(moving|move house|furniture)\b/.test(t)) raw.vehicle_type = { value: 2, reason: "You're moving things, so a van." };
+  // Only first-person or "the driver is NN": "our 12-year-old" or "grandma is 70" must not become the driver's age
+  const said = t.match(/\b(?:i'?m|i am|driver is|driver's age is)\s+(\d{2})\b/);
+  const age = said ? Number(said[1]) : undefined;
+  if (age && age >= 18) raw.driver_age = { value: age, reason: `You said the driver is ${age}.` };
+  return cleanChoices(raw);
 }

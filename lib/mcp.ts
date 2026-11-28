@@ -5,6 +5,14 @@ import type { TraceStep } from "./types";
 
 const URL_ = process.env.SIXT_MCP_URL || "https://hackatum26-mcp-stage.goorange.sixt.com/customer/mcp";
 const MOCK = process.env.SIXT_MCP_MOCK === "1";
+// Debug: set MCP_WIRE_LOG=<file> to append every raw request/response exchanged with the MCP as JSON lines.
+const WIRE_LOG = process.env.MCP_WIRE_LOG;
+
+async function wireLog(entry: Record<string, unknown>) {
+  if (!WIRE_LOG) return;
+  const { appendFile } = await import("node:fs/promises");
+  await appendFile(WIRE_LOG, JSON.stringify({ at: new Date().toISOString(), ...entry }) + "\n").catch(() => {});
+}
 
 let rpcId = 1;
 let lastCall = 0;
@@ -32,13 +40,12 @@ async function liveTool(name: string, args: Record<string, unknown>) {
   const wait = lastCall + MIN_GAP_MS - Date.now();
   if (wait > 0) await new Promise((r) => setTimeout(r, wait));
   lastCall = Date.now();
-  const res = await fetch(URL_, {
-    method: "POST",
-    headers: { "Content-Type": "application/json", Accept: "application/json, text/event-stream" },
-    body: JSON.stringify({ jsonrpc: "2.0", id: rpcId++, method: "tools/call", params: { name, arguments: args } }),
-    signal: AbortSignal.timeout(30_000),
-  });
+  const headers = { "Content-Type": "application/json", Accept: "application/json, text/event-stream" };
+  const body = JSON.stringify({ jsonrpc: "2.0", id: rpcId++, method: "tools/call", params: { name, arguments: args } });
+  const t0 = Date.now();
+  const res = await fetch(URL_, { method: "POST", headers, body, signal: AbortSignal.timeout(30_000) });
   const text = await res.text();
+  await wireLog({ url: URL_, tool: name, request: { headers, body: JSON.parse(body) }, status: res.status, responseHeaders: Object.fromEntries(res.headers), responseBytes: text.length, response: text, ms: Date.now() - t0 });
   // Server may answer as plain JSON or as an SSE stream ("data: {...}")
   const json = JSON.parse(text.startsWith("{") ? text : text.split("\n").filter((l) => l.startsWith("data:")).map((l) => l.slice(5)).join(""));
   if (json.error) throw new Error(json.error.message);

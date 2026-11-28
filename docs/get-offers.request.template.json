@@ -1,0 +1,23 @@
+{
+  "pickup_location_selection_id": "required",
+  "return_location_selection_id": "required",
+  "pickup_date": "required",
+  "return_date": "required",
+  "pickup_time": "optional",
+  "return_time": "optional",
+  "show_cheapest_only": "optional",
+  "show_most_expensive": "optional",
+  "car_group_types": [
+    "SEDAN"
+  ],
+  "show_electric_only": "optional",
+  "min_bags_count": "optional",
+  "min_passengers_count": 2,
+  "transmission_type": "optional",
+  "has_navigation": true,
+  "vehicle_type": "optional",
+  "offer_matrix_id": "optional",
+  "page": "optional",
+  "language": "en",
+  "driver_age": "optional"
+}

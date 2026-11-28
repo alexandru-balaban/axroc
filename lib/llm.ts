@@ -26,11 +26,24 @@ export async function askJson<T>(system: string, user: string | UserPart[]): Pro
     if (!res.ok) throw new Error(`LLM ${res.status}: ${await res.text()}`);
     const data = await res.json();
     const text: string = data.choices?.[0]?.message?.content ?? "";
-    const start = text.indexOf("{");
-    const end = text.lastIndexOf("}");
-    return JSON.parse(text.slice(start, end + 1)) as T;
+    return firstJsonObject(text) as T;
   } catch (e) {
     console.error("[llm]", (e as Error).message);
     return null;
   }
+}
+
+/** The first complete {...} in the text. Models sometimes add a sentence or a second object after the JSON. */
+function firstJsonObject(text: string): unknown {
+  const start = text.indexOf("{");
+  if (start < 0) throw new Error("no JSON object in answer");
+  let depth = 0, inStr = false, esc = false;
+  for (let i = start; i < text.length; i++) {
+    const c = text[i];
+    if (inStr) { if (esc) esc = false; else if (c === "\\") esc = true; else if (c === '"') inStr = false; continue; }
+    if (c === '"') inStr = true;
+    else if (c === "{") depth++;
+    else if (c === "}" && --depth === 0) return JSON.parse(text.slice(start, i + 1));
+  }
+  throw new Error("unterminated JSON object in answer");
 }

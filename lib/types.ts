@@ -1,6 +1,8 @@
-export type Source = { label: string; emailId?: string; kind?: "email" | "said" | "assumed" | "file" };
+export type Source = { label: string; emailId?: string; kind?: "email" | "said" | "assumed" | "file" | "missing" };
 
 export type Field<T> = { value: T; source: Source };
+
+export type Branch = { id: string; title: string; type: string }; // a SIXT location_id from SuggestLocations
 
 export type Trip = {
   pickupQuery: Field<string>; // e.g. "Venice Airport"
@@ -14,6 +16,8 @@ export type Trip = {
   bags: Field<number>;
   destination: Field<string>;
   flightNumber?: Field<string>;
+  pickupBranch?: Branch; // chosen for pickupQuery; dropped when the customer changes the place
+  returnBranch?: Branch;
   hints: string[]; // free-form facts the AI found (e.g. "mountain roads in December")
 };
 
@@ -107,6 +111,6 @@ export type ProtectionOption = { id: string; name: string; price_label: string; 
 
 export type Upsell = { offer: Offer; extraTotal: number; pct: number; reason: string; basedOn: number };
 export type ExtraDay = { days: number; newReturnDate: string; extraTotal: number; estimated?: boolean };
-export type PrepareOptions = { offerId?: string; packageId?: string; addOns?: AddOnChoice[] };
+export type PrepareOptions = { offerId?: string; packageId?: string; addOns?: AddOnChoice[]; search?: import("./offers-request").Choices };
 
 export type PriceGroup = { type: string; title: string; lines: { description: string; amount: number; currency: string }[] };

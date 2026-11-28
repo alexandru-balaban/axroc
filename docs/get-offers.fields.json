@@ -1,0 +1,204 @@
+{
+  "tool": "GetOffers",
+  "about": "All request and response fields of the SIXT MCP tool GetOffers. Request: from the server's tools/list schema. Response: the server publishes no output schema, so these are the fields of a real response (Rome Fiumicino, 11–15 Dec 2026, read on 2026-11-28).",
+  "read_only": true,
+  "prerequisite": "SelectLocation (pickup and return)",
+  "next_step": "CreateBooking with offer_matrix_id + offer_id",
+
+  "request": {
+    "pickup_location_selection_id": {
+      "type": "string",
+      "required": true,
+      "description": "location_selection_id from SelectLocation for pickup.",
+      "example": "19b879f2-9cb6-431f-a720-422b27365fe8"
+    },
+    "return_location_selection_id": {
+      "type": "string",
+      "required": true,
+      "description": "location_selection_id from SelectLocation for return. Same id as pickup when it's the same place.",
+      "example": "19b879f2-9cb6-431f-a720-422b27365fe8"
+    },
+    "pickup_date": {
+      "type": "string",
+      "format": "YYYY-MM-DD",
+      "required": true,
+      "example": "2026-12-11"
+    },
+    "return_date": {
+      "type": "string",
+      "format": "YYYY-MM-DD",
+      "required": true,
+      "example": "2026-12-15"
+    },
+    "pickup_time": {
+      "type": "string",
+      "format": "HH:MM",
+      "required": false,
+      "example": "11:00"
+    },
+    "return_time": {
+      "type": "string",
+      "format": "HH:MM",
+      "required": false,
+      "example": "17:30"
+    },
+    "vehicle_type": {
+      "type": "integer",
+      "required": false,
+      "enum": { "0": "UNSPECIFIED (default, cars)", "1": "CAR", "2": "TRUCK (vans / utility)" },
+      "default": 0,
+      "example": 1
+    },
+    "driver_age": {
+      "type": "integer",
+      "required": false,
+      "description": "Main driver's age. Affects price and which car classes are allowed.",
+      "example": 32
+    },
+    "min_passengers_count": {
+      "type": "integer",
+      "required": false,
+      "description": "Only cars with at least this many seats.",
+      "example": 3
+    },
+    "min_bags_count": {
+      "type": "integer",
+      "required": false,
+      "description": "Only cars with room for at least this many bags.",
+      "example": 4
+    },
+    "transmission_type": {
+      "type": "string",
+      "required": false,
+      "enum": ["automatic", "manual"],
+      "example": "automatic"
+    },
+    "show_electric_only": {
+      "type": "boolean",
+      "required": false,
+      "default": false
+    },
+    "has_navigation": {
+      "type": "boolean",
+      "required": false,
+      "default": false,
+      "description": "Only cars with built-in GPS."
+    },
+    "car_group_types": {
+      "type": "array of string | null",
+      "required": false,
+      "description": "Only offers in one of these car classes.",
+      "enum": [
+        "SMALL_SEDAN", "SEDAN", "SUV", "SPECIAL_SEDAN", "LUXURY_SEDAN", "ELECTRIC_SEDAN", "SPECIAL_HYBRID_SEDAN", "SPECIAL_SUV",
+        "SPECIAL_COUPE", "LUXURY_COUPE", "MIDSIZE_SUV", "LUXURY_SUV", "CONVERTIBLE", "SPECIAL_CONVERTIBLE", "LUXURY_CONVERTIBLE",
+        "MINI_VAN", "VAN", "PICKUP_TRUCKS", "PREMIUM_COUPE", "FULL_SIZE_SUV", "LARGE_LUXURY_SUV", "LARGE_LUXURY_SEDAN", "HATCHBACK",
+        "STATION_WAGON", "ECONOMY_SEDAN", "FULL_SIZE_SEDAN", "ULTRA_LUXURY_SEDAN", "FULL_SIZE_LUXURY_SEDAN", "SPECIAL_LUXURY_SEDAN",
+        "ULTRA_LUXURY_SUV", "LARGE_FULL_SIZE_SUV", "FULL_SIZE_LUXURY_SUV", "ULTRA_LUXURY_CONVERTIBLE", "MINI_SEDAN",
+        "SMALL_SEDAN_AUTOMATIC", "MIDSIZE_SEDAN", "MIDSIZE_ELECTRIC_CAR", "MIDSIZE_ESTATE", "SMALL_CONVERTIBLE", "PREMIUM_SEDAN",
+        "FULL_SIZE_ESTATE", "SMALL_PREMIUM_SEDAN", "SMALL_SUV", "PREMIUM_SUV", "SMALL_ESTATE", "PREMIUM_ESTATE",
+        "SMALL_SPORTS_CONVERTIBLE", "PREMIUM_ELECTRIC_CAR", "LUXURY_ESTATE", "LUXURY_ELECTRIC_CAR", "MIDSIZE_CONVERTIBLE",
+        "EXTRAORDINARY_ELECTRIC_CAR"
+      ],
+      "example": ["SUV", "STATION_WAGON"]
+    },
+    "show_cheapest_only": {
+      "type": "boolean",
+      "required": false,
+      "default": false,
+      "description": "Return only the 8 cheapest offers."
+    },
+    "show_most_expensive": {
+      "type": "boolean",
+      "required": false,
+      "default": false,
+      "description": "Return only the 8 most expensive offers (premium / luxury searches)."
+    },
+    "offer_matrix_id": {
+      "type": "string",
+      "required": false,
+      "description": "From a previous GetOffers response, to fetch more pages of the same search. Dates and locations must stay the same.",
+      "example": "d0b6812f-4690-415e-a396-a79c9962adf3"
+    },
+    "page": {
+      "type": "integer",
+      "required": false,
+      "default": 1,
+      "description": "1-based page number, used with offer_matrix_id.",
+      "example": 2
+    },
+    "language": {
+      "type": "string",
+      "format": "BCP-47",
+      "required": false,
+      "description": "Language of labels and price format.",
+      "example": "en"
+    }
+  },
+
+  "response": {
+    "offer_matrix_id": { "type": "string", "description": "Id of this search; pass to CreateBooking and to fetch more pages.", "example": "d0b6812f-4690-415e-a396-a79c9962adf3" },
+    "pickup_location": { "type": "string", "example": "Rome Airport Fiumicino" },
+    "return_location": { "type": "string", "example": "Rome Airport Fiumicino" },
+    "pickup_date_time": { "type": "string", "format": "YYYY-MM-DD HH:MM", "example": "2026-12-11 11:00" },
+    "return_date_time": { "type": "string", "format": "YYYY-MM-DD HH:MM", "example": "2026-12-15 17:30" },
+    "total_offers": { "type": "integer", "example": 111 },
+    "page": { "type": "integer", "example": 1 },
+    "page_size": { "type": "integer", "example": 8 },
+    "total_pages": { "type": "integer", "example": 14 },
+    "has_more": { "type": "boolean", "example": true },
+    "next_step": { "type": "string", "example": "CreateBooking" },
+    "offers": {
+      "type": "array",
+      "description": "Up to page_size offers. Expire after a short time (~60 min).",
+      "items": {
+        "offer_id": { "type": "string", "description": "Pass to CreateBooking.", "example": "EFAE-42992-42992" },
+        "offer_matrix_id": { "type": "string", "example": "d0b6812f-4690-415e-a396-a79c9962adf3" },
+        "group_type": { "type": "string", "description": "Car class, one of the car_group_types values (UNKNOWN for a 'Lucky Dip' car).", "example": "SUV" },
+        "title": { "type": "string", "description": "Example model.", "example": "MINI  Clubman BRANCH" },
+        "subtitle": { "type": "string", "example": "or similar | SUV" },
+        "body_style": { "type": "string", "description": "Readable body type, e.g. SUV, Sedan, Wagon, Van, Convertible, Gran Coupe, Lucky Dip Vehicle.", "example": "SUV" },
+        "transmission_type": { "type": "string", "enum": ["automatic", "manual"], "example": "automatic" },
+        "transmission_display": { "type": "string", "example": "Automatic" },
+        "passengers_count": { "type": "integer", "example": 18 },
+        "bags_count": { "type": "integer", "example": 225 },
+        "is_electric": { "type": "boolean", "example": true },
+        "is_hybrid": { "type": "boolean", "example": false },
+        "price_total": {
+          "display_amount": {
+            "currency_code": { "type": "string", "example": "EUR" },
+            "value": { "type": "number", "example": 118.91 }
+          },
+          "display_suffix": { "type": "string", "example": "total" }
+        },
+        "price_per_day": {
+          "display_amount": {
+            "currency_code": { "type": "string", "example": "EUR" },
+            "value": { "type": "number", "example": 23.78 }
+          },
+          "display_suffix": { "type": "string", "example": "/ day" }
+        },
+        "vehicle_images_v2": {
+          "type": "array",
+          "items": {
+            "key": { "type": "string", "example": "sideview" },
+            "images": {
+              "type": "array",
+              "items": {
+                "small_url": { "type": "string", "description": "350×200 png" },
+                "medium_url": { "type": "string", "description": "752×500 png" },
+                "large_url": { "type": "string", "description": "1050×600 png" }
+              }
+            }
+          }
+        },
+        "booking_url": { "type": "string", "description": "Empty on stage.", "example": "" }
+      }
+    }
+  },
+
+  "stage_notes": [
+    "Every offer on stage has title 'MINI  Clubman BRANCH', passengers_count 18, bags_count 225 and is_electric true, so filters on those fields match everything. Only group_type, body_style and price vary.",
+    "Prices are personal (use the logged-in profile). On stage nobody is logged in.",
+    "No total price shown in the offer includes protection or extras; those are added after CreateBooking."
+  ]
+}

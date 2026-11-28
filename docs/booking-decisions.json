@@ -1,0 +1,383 @@
+{
+  "_about": {
+    "what": "Every decision a SIXT car rental needs, in the order the SIXT MCP server asks for it.",
+    "source": "Live calls to https://hackatum26-mcp-stage.goorange.sixt.com/customer/mcp on 2026-11-28 (tools/list + a draft booking that was not confirmed).",
+    "sample_trip": "Rome Airport Fiumicino (BRANCH:42992), Fri 11 Dec 2026 11:00 to Tue 15 Dec 2026 17:30, same branch, 5 rental days. All prices below are from that quote, in EUR.",
+    "decided_by": {
+      "inbox": "Read from the travel confirmation emails (flights, Airbnb, tickets).",
+      "profile": "Comes from the SIXT ID / customer profile.",
+      "rule": "We can decide it from trip facts with a simple rule, then show the reason.",
+      "ask": "Must be the customer's own choice (money or legal consent). Pre-fill a recommendation, but they tap it.",
+      "auto": "The server decides it, or there is only one option."
+    },
+    "stage_data_quirks": [
+      "Every offer is titled 'MINI  Clubman BRANCH' with passengers_count 18, bags_count 225 and is_electric true. Only group_type, body_style and price really vary on stage.",
+      "Filters on passengers, bags or electric therefore match every car on stage, but they work in production.",
+      "GetOffers returns 8 offers per page. This trip had 111 offers on 14 pages."
+    ]
+  },
+
+  "flow": [
+    "SuggestLocations", "SelectLocation (pickup)", "SelectLocation (return)", "GetOffers", "CreateBooking",
+    "GetMileagePlans", "ConfigureMileagePlan", "GetProtectionPackages", "ConfigureAddOns (package)",
+    "GetAddOns", "ConfigureAddOns (extras)", "ConfigureDriver", "GetBookingSummary", "ConfirmBooking"
+  ],
+
+  "decisions": [
+    {
+      "id": "pickup_location",
+      "step": 1,
+      "question": "Where do you pick up the car?",
+      "tools": ["SuggestLocations", "SelectLocation"],
+      "params": { "query": "free text", "location_id": "BRANCH:<id>", "location_purpose": 1 },
+      "type": "single_choice",
+      "options_source": "SuggestLocations returns branches, airports, cities and addresses. A city or address returns nearby branches to choose from.",
+      "example_result": { "location_id": "BRANCH:42992", "title": "Rome Airport Fiumicino", "address": "Sala Autonoleggi, Fiumicino, Roma, 00054, IT", "opening_hours": "Mon–Sun 07:00–00:00" },
+      "decided_by": "inbox",
+      "signals": ["Arrival airport of the outbound flight (FCO)."],
+      "rome_trip": "Rome Airport Fiumicino",
+      "watch_out": "Check that the pickup time falls within the branch's opening hours."
+    },
+    {
+      "id": "return_location",
+      "step": 2,
+      "question": "Do you return it at the same place, or somewhere else (one-way)?",
+      "tools": ["SuggestLocations", "SelectLocation"],
+      "params": { "location_purpose": 2 },
+      "type": "single_choice",
+      "options": ["same_as_pickup", "other_branch"],
+      "default": "same_as_pickup",
+      "decided_by": "inbox",
+      "signals": ["Departure airport of the return flight. A different airport means one-way."],
+      "rome_trip": "Same branch (flight back also leaves from FCO)"
+    },
+    {
+      "id": "vehicle_type",
+      "step": 2,
+      "question": "Car or van/truck?",
+      "tools": ["SelectLocation", "GetOffers"],
+      "params": { "vehicle_type": { "0": "unspecified (cars)", "1": "car", "2": "truck / utility" } },
+      "type": "single_choice",
+      "default": 1,
+      "decided_by": "auto",
+      "rome_trip": "1 (car)"
+    },
+    {
+      "id": "pickup_datetime",
+      "step": 3,
+      "question": "When do you pick up?",
+      "tools": ["GetOffers"],
+      "params": { "pickup_date": "YYYY-MM-DD", "pickup_time": "HH:MM" },
+      "type": "datetime",
+      "decided_by": "inbox",
+      "signals": ["Landing time + ~55 min for passport control and bags, rounded to 15 min."],
+      "rome_trip": "2026-12-11 11:00 (lands 10:05)"
+    },
+    {
+      "id": "return_datetime",
+      "step": 3,
+      "question": "When do you return?",
+      "tools": ["GetOffers"],
+      "params": { "return_date": "YYYY-MM-DD", "return_time": "HH:MM" },
+      "type": "datetime",
+      "decided_by": "inbox",
+      "signals": ["Departure time − ~2h10 (return, shuttle, security), rounded to 15 min."],
+      "rome_trip": "2026-12-15 17:30 (departs 19:40)",
+      "watch_out": "SIXT bills in 24h blocks: 11:00 → 17:30 four days later counts as 5 rental days. Returning before 11:00 would save a day."
+    },
+    {
+      "id": "driver_age",
+      "step": 3,
+      "question": "How old is the main driver?",
+      "tools": ["GetOffers"],
+      "params": { "driver_age": "integer" },
+      "type": "number",
+      "decided_by": "profile",
+      "signals": ["date_of_birth on the SIXT profile."],
+      "rome_trip": 32,
+      "watch_out": "Young drivers (usually under 25) pay a surcharge and can't rent some car classes, so prices depend on this."
+    },
+    {
+      "id": "car_requirements",
+      "step": 4,
+      "question": "What must the car be able to do?",
+      "tools": ["GetOffers"],
+      "type": "filters",
+      "filters": {
+        "min_passengers_count": { "type": "integer", "decided_by": "inbox", "signals": ["Passenger list on the flight / guests on the Airbnb."], "rome_trip": 3 },
+        "min_bags_count": { "type": "integer", "decided_by": "inbox", "signals": ["Checked + cabin bags on the flight booking, plus stroller."], "rome_trip": 4 },
+        "transmission_type": { "options": ["automatic", "manual"], "decided_by": "rule", "signals": ["Profile preference. Automatic is easier in city traffic and on hills."], "rome_trip": "automatic" },
+        "show_electric_only": { "type": "boolean", "decided_by": "ask", "signals": ["Charging at the Airbnb? Long day trips?"], "rome_trip": false },
+        "has_navigation": { "type": "boolean", "decided_by": "rule", "signals": ["Usually not needed if they have CarPlay/Android Auto (see extra NG)."], "rome_trip": false },
+        "car_group_types": {
+          "type": "multi_choice",
+          "decided_by": "rule",
+          "options": ["SMALL_SEDAN", "MINI_SEDAN", "ECONOMY_SEDAN", "HATCHBACK", "SEDAN", "MIDSIZE_SEDAN", "FULL_SIZE_SEDAN", "PREMIUM_SEDAN", "LUXURY_SEDAN", "STATION_WAGON", "SMALL_ESTATE", "MIDSIZE_ESTATE", "FULL_SIZE_ESTATE", "SMALL_SUV", "SUV", "MIDSIZE_SUV", "FULL_SIZE_SUV", "PREMIUM_SUV", "LUXURY_SUV", "MINI_VAN", "VAN", "PICKUP_TRUCKS", "CONVERTIBLE", "PREMIUM_COUPE", "MIDSIZE_ELECTRIC_CAR", "PREMIUM_ELECTRIC_CAR", "…(see the GetOffers schema for all ~50)"],
+          "signals": ["Narrow streets and tight parking → small/compact.", "Stroller + 4 bags → estate or compact SUV.", "Snow/mountains → SUV."],
+          "rome_trip": ["HATCHBACK", "STATION_WAGON", "SMALL_SUV", "SUV"]
+        },
+        "price_sort": { "options": ["default", "show_cheapest_only", "show_most_expensive"], "decided_by": "rule", "rome_trip": "default" }
+      }
+    },
+    {
+      "id": "offer",
+      "step": 5,
+      "question": "Which car (class) do you take?",
+      "tools": ["GetOffers", "CreateBooking"],
+      "params": { "offer_matrix_id": "from GetOffers", "offer_id": "the chosen offer" },
+      "type": "single_choice",
+      "options_source": "GetOffers.offers[] (paginate with offer_matrix_id + page). Each offer has group_type, body_style, transmission, passengers_count, bags_count, is_electric, is_hybrid, price_total, price_per_day, image.",
+      "example_options": [
+        { "group_type": "SUV", "body_style": "SUV", "price_total": 118.91 },
+        { "group_type": "SEDAN", "body_style": "Sedan", "price_total": 138.92 },
+        { "group_type": "UNKNOWN", "body_style": "Lucky Dip Vehicle", "price_total": 164.94, "note": "SIXT picks the car at the counter; can be anything" },
+        { "group_type": "STATION_WAGON", "body_style": "Wagon", "price_total": 178.93 },
+        { "group_type": "PREMIUM_COUPE", "body_style": "Gran Coupe", "price_total": 179.95 },
+        { "group_type": "VAN", "body_style": "Van", "price_total": 864.98 },
+        { "group_type": "CONVERTIBLE", "body_style": "Convertible", "price_total": 1234.95 }
+      ],
+      "decided_by": "rule",
+      "signals": ["Fits all people and bags", "prefer automatic", "then cheapest"],
+      "rome_trip": "Cheapest automatic compact SUV / estate that fits 4 bags + stroller",
+      "watch_out": "The draft booking and offer expire ~60 min after GetOffers. Nothing is reserved until ConfirmBooking."
+    },
+    {
+      "id": "mileage_plan",
+      "step": 6,
+      "question": "Limited or unlimited kilometres?",
+      "tools": ["GetMileagePlans", "ConfigureMileagePlan"],
+      "params": { "plan_number": "string" },
+      "type": "single_choice",
+      "example_options": [{ "plan_number": "1", "title": "Unlimited kilometers", "price": "0.00 EUR one-time", "is_selected": true }],
+      "decided_by": "auto",
+      "signals": ["If auto_selected is true there is only one plan: don't ask. Otherwise estimate km from the trip (airport ↔ stay ↔ day trips)."],
+      "rome_trip": "Unlimited (auto-selected, only option)"
+    },
+    {
+      "id": "protection_package",
+      "step": 7,
+      "question": "How much damage cover do you want?",
+      "tools": ["GetProtectionPackages", "ConfigureAddOns"],
+      "params": { "packages": ["<package id>"] },
+      "type": "single_choice",
+      "options": [
+        { "id": "999999", "name": "No extra protection", "price_per_day": 0.0, "deductible": "up to full vehicle value", "covers": [] },
+        { "id": "1002543", "name": "Basic Protection", "stars": 1, "price_per_day": 2.1, "deductible": "up to €2,800", "covers": ["Collision damages, scratches & bumps", "Vehicle theft"] },
+        { "id": "1004267", "name": "Smart Protection", "stars": 2, "price_per_day": 16.64, "deductible": "none", "covers": ["Collision damages, scratches & bumps", "Vehicle theft", "Tire, windshield & windows"] },
+        { "id": "1004259", "name": "All Inclusive Protection", "stars": 3, "price_per_day": 26.69, "deductible": "none", "covers": ["Collision damages, scratches & bumps", "Vehicle theft", "Tire, windshield & windows", "Interior damage (e.g. spills)", "Roadside help (e.g. loss of keys)"] }
+      ],
+      "decided_by": "ask",
+      "recommendation_rules": [
+        "City with tight parking (Rome) → Smart: small scrapes are likely, no deductible.",
+        "Snow / mountain roads → Smart: stone chips and tyres are covered.",
+        "Small kids in the car → consider All Inclusive (interior spills).",
+        "Credit card already covers the deductible → Basic or none."
+      ],
+      "rome_trip": "Recommend Smart Protection (16.64/day = 83.20 for 5 days)",
+      "watch_out": "Packages overlap with the individual protection extras below. Don't sell both."
+    },
+    {
+      "id": "individual_protection",
+      "step": 8,
+      "question": "Without a package (or to top one up): any single protection products?",
+      "tools": ["GetAddOns", "ConfigureAddOns"],
+      "params": { "product_options": [{ "charge_code": "…", "quantity": 1 }] },
+      "type": "multi_choice",
+      "options": [
+        { "charge_code": "V", "title": "Collision damages, scratches & bumps", "price": "1.05 / day" },
+        { "charge_code": "D", "title": "Vehicle theft", "price": "1.05 / day", "note": "Not valid for theft in Apulia, Basilicata, Calabria, Campania, Molise, Sicily" },
+        { "charge_code": "TG", "title": "Tire, windshield & windows", "price": "8.08 / day" },
+        { "charge_code": "BQ", "title": "Interior damage (e.g. spills)", "price": "3.99 / day" },
+        { "charge_code": "BC", "title": "Roadside help (lost keys, dead battery, empty tank)", "price": "6.19 / day" },
+        { "charge_code": "BE", "title": "€1,100 financial responsibility", "price": "32.67 / day" },
+        { "charge_code": "GF", "title": "€0 financial responsibility (damage)", "price": "41.13 / day" },
+        { "charge_code": "BF", "title": "€0 financial responsibility (damage + theft)", "price": "49.12 / day" }
+      ],
+      "decided_by": "rule",
+      "signals": ["Skip anything the chosen package already covers.", "Trip goes to southern Italy → theft cover has exceptions, tell the customer."],
+      "rome_trip": "None (Smart already covers collision, theft, tyres & glass)"
+    },
+    {
+      "id": "child_seats",
+      "step": 9,
+      "question": "Which child seats, and how many?",
+      "tools": ["GetAddOns", "ConfigureAddOns"],
+      "type": "quantity_per_option",
+      "options": [
+        { "charge_code": "BS", "title": "Baby seat", "for": "0–4 years, 61–105 cm, rear-facing", "price": "19.80 / day", "max": 3 },
+        { "charge_code": "CS", "title": "Child seat", "for": "~15 months–12 years, 76–150 cm", "price": "19.80 / day", "max": 3 },
+        { "charge_code": "BO", "title": "Booster seat", "for": "8–12 years, 135–150 cm", "price": "7.40 / day", "max": 3 }
+      ],
+      "decided_by": "rule",
+      "signals": ["Children and ages from the flight passenger list.", "Legally required in Italy and the EU for kids under 150 cm."],
+      "rome_trip": "1 × Baby seat (BS) for Sofia, 3 years → 99.00 for 5 days",
+      "watch_out": "At 19.80/day a seat costs ~100 for 5 days. Offer 'we bring our own' as an option."
+    },
+    {
+      "id": "additional_driver",
+      "step": 10,
+      "question": "Will anyone else drive?",
+      "tools": ["GetAddOns", "ConfigureAddOns"],
+      "type": "quantity",
+      "options": [{ "charge_code": "AD", "title": "Additional driver", "price": "12.49 / day & driver", "max": 18 }],
+      "decided_by": "ask",
+      "signals": ["Second adult on the booking is a candidate, but only they know. Every driver must show a licence at pickup."],
+      "rome_trip": "Ask (Elena is a possible second driver)"
+    },
+    {
+      "id": "cross_border",
+      "step": 11,
+      "question": "Will you leave the country with the car?",
+      "tools": ["GetAddOns", "ConfigureAddOns"],
+      "type": "boolean",
+      "options": [{ "charge_code": "UF", "title": "Cross-border driving", "price": "18.00 one-time", "approved_countries": "e.g. Germany, France, Austria, Netherlands, Switzerland (full list in the rental information)" }],
+      "decided_by": "rule",
+      "signals": ["Any booking in the inbox (hotel, ticket, ferry) in another country during the rental.", "One-way return in another country.", "Customer note mentions a border."],
+      "rome_trip": "No (Rome + Tivoli, all in Italy)",
+      "watch_out": "Driving abroad without it is a rental violation and protection stops applying."
+    },
+    {
+      "id": "toll_pass",
+      "step": 12,
+      "question": "Do you want a Telepass toll pass?",
+      "tools": ["GetAddOns", "ConfigureAddOns"],
+      "type": "boolean",
+      "options": [{ "charge_code": "T1", "title": "Toll pass / Express lane (Italy, unlimited tolls)", "price": "23.79 / day" }],
+      "decided_by": "rule",
+      "signals": ["Long motorway (autostrada) drives planned. Short city / day-trip use is cheaper paying tolls at the booth."],
+      "rome_trip": "No (Rome → Tivoli tolls are a few euros, the pass is ~119 for 5 days)"
+    },
+    {
+      "id": "navigation",
+      "step": 13,
+      "question": "Do you need guaranteed GPS / CarPlay?",
+      "tools": ["GetAddOns", "ConfigureAddOns"],
+      "type": "boolean",
+      "options": [{ "charge_code": "NG", "title": "GPS and Android Auto / Apple CarPlay", "price": "16.99 / day" }],
+      "decided_by": "ask",
+      "rome_trip": "No (phone navigation is enough)"
+    },
+    {
+      "id": "comfort",
+      "step": 14,
+      "question": "Parking assistance + Bluetooth guaranteed?",
+      "tools": ["GetAddOns", "ConfigureAddOns"],
+      "type": "boolean",
+      "options": [{ "charge_code": "CM", "title": "Comfort features (parking assistance, Bluetooth)", "price": "3.75 / day" }],
+      "decided_by": "rule",
+      "signals": ["Tight street parking at the stay."],
+      "rome_trip": "Suggest (host says parking in Monteverde is tight), 18.75 for 5 days"
+    },
+    {
+      "id": "ski_rack",
+      "step": 15,
+      "question": "Are you bringing skis or snowboards?",
+      "tools": ["GetAddOns", "ConfigureAddOns"],
+      "type": "quantity",
+      "options": [{ "charge_code": "SR", "title": "Ski rack", "price": "8.20 / day", "max": 3 }],
+      "decided_by": "rule",
+      "signals": ["Ski pass in the inbox AND they bring their own gear (not renting)."],
+      "rome_trip": "No"
+    },
+    {
+      "id": "receipt_by_mail",
+      "step": 16,
+      "question": "Paper invoice by post?",
+      "tools": ["GetAddOns", "ConfigureAddOns"],
+      "type": "boolean",
+      "options": [{ "charge_code": "P1", "title": "Receipt by mail", "price": "4.99 one-time" }],
+      "decided_by": "rule",
+      "default": false,
+      "rome_trip": "No"
+    },
+    {
+      "id": "driver_details",
+      "step": 17,
+      "question": "Who is the driver, and are their details complete?",
+      "tools": ["ConfigureDriver", "GetBookingSummary"],
+      "params": ["first_name", "last_name", "email", "phone_number (with country code)", "date_of_birth", "street", "city", "zip_code", "country_code", "company (optional)", "tax_id (only if asked, e.g. Italian codice fiscale)"],
+      "type": "form",
+      "decided_by": "profile",
+      "signals": ["GetBookingSummary.missing_driver_fields lists what's missing. Not logged in on stage → all fields missing, so we send them from the SIXT ID."],
+      "sub_decisions": [
+        { "id": "book_for_other_driver", "question": "Is someone else the main driver?", "decided_by": "ask", "default": false },
+        { "id": "business_trip", "question": "Booking as a company's driver?", "decided_by": "rule", "signals": ["Work email / company card"], "default": false }
+      ],
+      "rome_trip": "Andrei Ionescu from the SIXT ID"
+    },
+    {
+      "id": "whatsapp_updates",
+      "step": 18,
+      "question": "Get rental updates on WhatsApp?",
+      "tools": ["GetBookingSummary", "ConfirmBooking"],
+      "params": { "consent_ids": "pass exactly one of the two" },
+      "type": "single_choice",
+      "options": [
+        { "consent_id": "TEXT_MESSAGE_V2", "text": "Yes, I want to receive automated WhatsApp messages about my rental." },
+        { "consent_id": "NO_SMS", "text": "No, I don't want to receive WhatsApp messages." }
+      ],
+      "decided_by": "ask",
+      "default_on_sixt_com": "TEXT_MESSAGE_V2",
+      "rome_trip": "Ask"
+    },
+    {
+      "id": "terms",
+      "step": 19,
+      "question": "Read and accept the rental information, T&Cs and privacy policy.",
+      "tools": ["GetBookingSummary", "ConfirmBooking"],
+      "type": "consent",
+      "options": [{ "consent_id": "DISCLOSURE_CONSENT", "confirmation": "none", "note": "A statement: show it, no id is sent. Terms with required=true would have to be in consent_ids." }],
+      "decided_by": "ask",
+      "rome_trip": "Shown on the summary screen"
+    },
+    {
+      "id": "payment",
+      "step": 20,
+      "question": "How is it paid?",
+      "tools": ["GetBookingSummary"],
+      "type": "info",
+      "facts": {
+        "payment_plan": "pay on pickup (nothing is charged when booking)",
+        "payment_required_at_booking": "false here. If true and payment_method_on_profile is false, the customer must add a card on sixt.com / the app first."
+      },
+      "decided_by": "auto",
+      "rome_trip": "Pay on pickup"
+    },
+    {
+      "id": "confirm",
+      "step": 21,
+      "question": "Book it at this total price?",
+      "tools": ["GetBookingSummary", "ConfirmBooking"],
+      "params": { "confirmed": true, "agreed_total_price": "exactly GetBookingSummary.total_price, e.g. '140.96 EUR'" },
+      "type": "confirm",
+      "decided_by": "ask",
+      "price_breakdown_example": [
+        { "line": "5 rental days × €20.90", "amount": 104.52 },
+        { "line": "Registration fee", "amount": 14.95 },
+        { "line": "Premium location fee (airport)", "amount": 21.5 },
+        { "line": "Snow chains / snow socks", "amount": 0.0 },
+        { "line": "Total incl. tax (no protection, no extras)", "amount": 140.96 }
+      ],
+      "watch_out": "If the price changed since the summary, ConfirmBooking refuses and the summary must be shown again. Final once confirmed."
+    }
+  ],
+
+  "after_booking": [
+    {
+      "id": "cancel",
+      "question": "Cancel the reservation?",
+      "tools": ["GetBooking", "CancelBooking"],
+      "params": { "reservation_id": "…", "last_name": "…", "email": "…", "confirmed": "false first to see the cost, then true", "agreed_amount": "…", "agreed_currency": "…" },
+      "decided_by": "ask",
+      "watch_out": "Needs GetBooking first. Cancelling is final."
+    }
+  ],
+
+  "rome_trip_recommendation": {
+    "car": "Automatic compact SUV or estate (fits 3 people, 4 bags, stroller; small enough for Monteverde streets)",
+    "protection": "Smart Protection",
+    "extras": ["BS × 1 (baby seat)", "CM (parking assistance), optional"],
+    "skip": ["UF cross-border", "T1 toll pass", "NG GPS", "SR ski rack", "P1 receipt by mail", "individual protection products"],
+    "still_ask_customer": ["additional_driver", "whatsapp_updates", "confirm"]
+  }
+}

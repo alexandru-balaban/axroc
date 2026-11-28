@@ -12,6 +12,7 @@ import type { Trip, PreparedBooking, LotCar, AddOnChoice, PrepareOptions, Body }
 import { EXAMPLE_TRANSCRIPT } from "@/lib/voice-example";
 import { DEMO_DAMAGES, type ConditionReport } from "@/lib/condition";
 import type { ClassifiedEmail } from "@/lib/vacation-filter";
+import { buildOfferRequest, isMissing, missingRequired, type Choices } from "@/lib/offers-request";
 
 const USER = { name: "Andrei Ionescu", email: "andrei.ionescu.demo@example.com" };
 
@@ -183,15 +184,16 @@ export function GoogleConsent({ onAllow, onBack }: { onAllow: () => void; onBack
 const iconFor = { plane: Plane, home: Home, ticket: Ticket, mail: Mail };
 const skipLabel: Record<string, string> = { work: "Work", newsletter: "Newsletter", spam: "Spam", finance: "Finance", other: "Not travel" };
 
-export function Scan({ onDone }: { onDone: (trip: Trip) => void }) {
+export function Scan({ onDone }: { onDone: (trip: Trip, choices?: Choices) => void }) {
   const [emails, setEmails] = useState<ClassifiedEmail[]>([]);
   const [shown, setShown] = useState(0);
   const [trip, setTrip] = useState<Trip | null>(null);
+  const [choices, setChoices] = useState<Choices | undefined>();
   const [rows, setRows] = useState(0);
 
   useEffect(() => {
     fetch("/api/inbox").then((r) => r.json()).then((d) => setEmails(d.emails));
-    fetch("/api/trip", { method: "POST" }).then((r) => r.json()).then((d) => setTrip(d.trip));
+    fetch("/api/trip", { method: "POST" }).then((r) => r.json()).then((d) => { setTrip(d.trip); setChoices(d.choices); });
   }, []);
   useEffect(() => {
     if (shown < emails.length) {
@@ -209,7 +211,7 @@ export function Scan({ onDone }: { onDone: (trip: Trip) => void }) {
 
   const done = trip && rows >= lines.length && lines.length > 0;
   return (
-    <Screen footer={<Btn onClick={() => onDone(trip!)} disabled={!done}>{done ? "Looks right" : <><Loader2 size={16} className="animate-spin" /> Reading…</>}</Btn>}>
+    <Screen footer={<Btn onClick={() => onDone(trip!, choices)} disabled={!done}>{done ? "Continue" : <><Loader2 size={16} className="animate-spin" /> Reading…</>}</Btn>}>
       <Header title="Reading your trip" sub="Only travel confirmations are read. Everything else stays private." step={1} />
       <div className="space-y-1.5 px-5">
         {emails.slice(0, shown).map((e) => {
@@ -244,10 +246,10 @@ export function Scan({ onDone }: { onDone: (trip: Trip) => void }) {
           <Card className="divide-y divide-ink/5 py-1">
             {lines.slice(0, rows).map((l) => (
               <div key={l.k} className="fade-up flex items-start justify-between gap-3 py-2.5">
-                <span className="pt-0.5 text-[13px] text-ink-3">{l.k}</span>
+                <span className="shrink-0 whitespace-nowrap pt-0.5 text-[13px] text-ink-3">{l.k}</span>
                 <div className="text-right">
                   <p className="text-[14.5px] font-semibold leading-tight">{l.v}</p>
-                  <div className="mt-1">{l.s && <SourceChip source={l.s} />}</div>
+                  <div className="mt-1 flex flex-col items-end gap-1">{[l.s, ...("more" in l ? l.more ?? [] : [])].map((src, i) => src && <SourceChip key={i} source={src} />)}</div>
                 </div>
               </div>
             ))}
@@ -273,12 +275,20 @@ function SkippedSummary({ emails }: { emails: ClassifiedEmail[] }) {
 
 function tripLines(t: Trip) {
   const kids = t.children.value.map((c) => `${c.age}-year-old`).join(", ");
-  const same = t.returnQuery.value === t.pickupQuery.value;
+  const same = !isMissing(t.returnQuery) && t.returnQuery.value === t.pickupQuery.value;
+  // A time we only assumed isn't sent to SIXT (it's optional there), so don't show it as if it were part of the trip
+  const at = (time: Trip["pickupTime"]) => (time.source.kind === "assumed" || isMissing(time) ? "" : ` ${time.value}`);
+  // One chip per part that needs a look (missing or estimated); otherwise the most telling source
+  const end = (q: Trip["pickupQuery"], d: Trip["pickupDate"], time: Trip["pickupTime"], sameLabel?: boolean) => {
+    const flagged = [q, d].filter((f) => isMissing(f) || f.source.kind === "assumed").map((f) => f.source);
+    const [s, ...more] = flagged.length ? flagged : [time.source.kind === "assumed" ? q.source : time.source];
+    return { v: `${isMissing(q) ? "Place needed" : sameLabel ? "Same place" : q.value}, ${isMissing(d) ? "date needed" : fmtDate(d.value)}${at(time)}`, s, more };
+  };
   return [
-    { k: "Pick up", v: `${t.pickupQuery.value}, ${fmtDate(t.pickupDate.value)} ${t.pickupTime.value}`, s: t.pickupTime.source },
-    { k: "Return", v: `${same ? "Same place" : t.returnQuery.value}, ${fmtDate(t.returnDate.value)} ${t.returnTime.value}`, s: t.returnTime.source },
-    { k: "Travellers", v: `${t.adults.value + t.children.value.length} people${kids ? ` (kids: ${kids})` : ""}`, s: t.children.value.length ? t.children.source : t.adults.source },
-    { k: "Luggage", v: `${t.bags.value} bags`, s: t.bags.source },
+    { k: "Pick up", ...end(t.pickupQuery, t.pickupDate, t.pickupTime) },
+    { k: "Return", ...end(t.returnQuery, t.returnDate, t.returnTime, same) },
+    { k: "Travellers", v: `${t.adults.value + t.children.value.length} ${t.adults.value + t.children.value.length === 1 ? "person" : "people"}${kids ? ` (kids: ${kids})` : ""}`, s: t.children.value.length ? t.children.source : t.adults.source },
+    { k: "Luggage", v: `${t.bags.value} bag${t.bags.value === 1 ? "" : "s"}`, s: t.bags.source },
     { k: "Going to", v: t.destination.value, s: t.destination.source },
   ];
 }
@@ -315,14 +325,15 @@ async function prepareFile(f: File): Promise<Attached> {
   return { kind: "text", payload: { ...base, text: await f.text() } };
 }
 
-export function Voice({ onDone }: { onDone: (trip: Trip, transcript: string, files?: AttachInfo) => void }) {
-  const [mode, setMode] = useState<"idle" | "listening" | "typing" | "thinking">("idle");
+export function Voice({ onDone }: { onDone: (trip: Trip, transcript: string, files?: AttachInfo, choices?: Choices) => void }) {
+  const [mode, setMode] = useState<"idle" | "listening" | "thinking">("idle");
   const [text, setText] = useState("");
   const [interim, setInterim] = useState("");
   const [err, setErr] = useState("");
   const [files, setFiles] = useState<Attached[]>([]);
   const [reading, setReading] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
+  const typeRef = useRef<HTMLTextAreaElement>(null);
   const recRef = useRef<SR | null>(null);
   const finalRef = useRef("");
   const supported = typeof window !== "undefined" && ("SpeechRecognition" in window || "webkitSpeechRecognition" in window);
@@ -330,7 +341,7 @@ export function Voice({ onDone }: { onDone: (trip: Trip, transcript: string, fil
   function listen() {
     setErr("");
     const Ctor = (window as any).SpeechRecognition ?? (window as any).webkitSpeechRecognition;
-    if (!Ctor) { setMode("typing"); return; }
+    if (!Ctor) { typeRef.current?.focus(); return; }
     const rec: SR = new Ctor();
     rec.lang = "en-US";
     rec.continuous = true;
@@ -392,7 +403,7 @@ export function Voice({ onDone }: { onDone: (trip: Trip, transcript: string, fil
     const d = await r.json().catch(() => ({}));
     if (!r.ok || !d.trip) { setErr(d.error ?? "Couldn't understand that. Try again."); setMode("idle"); return; }
     const unread = (d.files ?? []).filter((f: { read: boolean }) => !f.read).map((f: { name: string }) => f.name);
-    onDone(d.trip, transcript, { attached: files.map((f) => f.payload.name), unread });
+    onDone(d.trip, transcript, { attached: files.map((f) => f.payload.name), unread }, d.choices);
   }
 
   const shown = (text + (interim ? " " + interim : "")).trim();
@@ -404,7 +415,7 @@ export function Voice({ onDone }: { onDone: (trip: Trip, transcript: string, fil
             {mode === "thinking" ? <><Loader2 size={16} className="animate-spin" /> Planning your trip…</> : "Plan my rental"}
           </Btn>
           <div className="flex justify-center gap-4 text-[13px] text-ink-3">
-            <button onClick={() => { stop(); setMode("typing"); }} className="flex items-center gap-1 hover:text-ink"><Keyboard size={13} /> Type instead</button>
+            <button onClick={() => { stop(); typeRef.current?.focus(); }} className="flex items-center gap-1 hover:text-ink"><Keyboard size={13} /> Type instead</button>
             <button onClick={example} className="flex items-center gap-1 hover:text-ink"><Sparkles size={13} /> Use an example</button>
           </div>
         </div>
@@ -412,38 +423,29 @@ export function Voice({ onDone }: { onDone: (trip: Trip, transcript: string, fil
     >
       <Header title="Tell me about your trip" sub="Where, when, how many of you, anything special. Talk like you would to a friend." step={1} />
       <div className="px-5">
-        {mode === "typing" ? (
-          <Card>
-            <textarea
-              autoFocus
-              value={text}
-              onChange={(e) => setText(e.target.value)}
-              rows={6}
-              placeholder={EXAMPLE_TRANSCRIPT}
-              className="w-full resize-none rounded-xl bg-paper p-3 text-[15px] outline-none ring-sixt/40 focus:ring-2"
-            />
-          </Card>
-        ) : (
-          <div className="flex flex-col items-center pt-4">
-            <button
-              onClick={mode === "listening" ? stop : listen}
-              aria-label={mode === "listening" ? "Stop listening" : "Start talking"}
-              className={`flex h-32 w-32 items-center justify-center rounded-full text-white transition active:scale-95 ${mode === "listening" ? "pulse-ring bg-sixt" : "bg-ink hover:bg-black"}`}
-            >
-              {mode === "listening" ? <Square size={36} fill="currentColor" /> : <Mic size={48} />}
-            </button>
-            <p className="mt-4 text-[14px] text-ink-3">
-              {mode === "listening" ? "Listening… tap to stop" : supported ? "Tap and talk" : "Voice isn't supported in this browser. Type instead."}
-            </p>
-            <div className="mt-5 min-h-[120px] w-full rounded-2xl bg-white p-4 text-[16px] leading-relaxed shadow-[0_1px_3px_rgba(0,0,0,.06)]">
-              {shown ? (
-                <p>“{text}{interim && <span className="text-ink-3"> {interim}</span>}”</p>
-              ) : (
-                <p className="text-ink/30">“I need a car for three days in Italy. We&apos;re going skiing, four of us…”</p>
-              )}
-            </div>
-          </div>
-        )}
+        <div className="flex flex-col items-center pt-4">
+          <button
+            onClick={mode === "listening" ? stop : listen}
+            aria-label={mode === "listening" ? "Stop listening" : "Start talking"}
+            className={`flex h-32 w-32 items-center justify-center rounded-full text-white transition active:scale-95 ${mode === "listening" ? "pulse-ring bg-sixt" : "bg-ink hover:bg-black"}`}
+          >
+            {mode === "listening" ? <Square size={36} fill="currentColor" /> : <Mic size={48} />}
+          </button>
+          <p className="mt-4 text-[14px] text-ink-3">
+            {mode === "listening" ? "Listening… tap to stop" : supported ? "Tap and talk, or type below" : "Voice isn't supported in this browser. Type below."}
+          </p>
+          <textarea
+            ref={typeRef}
+            value={mode === "listening" ? shown : text}
+            readOnly={mode === "listening" || mode === "thinking"}
+            onChange={(e) => setText(e.target.value)}
+            onKeyDown={(e) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) { e.preventDefault(); submit(); } }}
+            rows={5}
+            aria-label="Describe your trip"
+            placeholder="I need a car for three days in Italy. We're going skiing, four of us…"
+            className="mt-5 min-h-[120px] w-full resize-none rounded-2xl bg-white p-4 text-[16px] leading-relaxed shadow-[0_1px_3px_rgba(0,0,0,.06)] outline-none ring-sixt/40 placeholder:text-ink/30 focus:ring-2"
+          />
+        </div>
         <div className="mt-3">
           <input ref={fileRef} type="file" multiple accept="image/*,.pdf,.txt,.eml,.ics,.html,.htm" className="hidden" onChange={(e) => attach(e.target.files)} />
           {files.length > 0 && (
@@ -473,10 +475,11 @@ export function Voice({ onDone }: { onDone: (trip: Trip, transcript: string, fil
 
 // ---------------------------------------------------------------- Confirm the trip we understood (with quick edits)
 const addDaysTo = (date: string, n: number) => { const d = new Date(`${date}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
-const daysBetween = (a: string, b: string) => Math.max(1, Math.round((+new Date(`${b}T12:00:00Z`) - +new Date(`${a}T12:00:00Z`)) / 864e5));
+const daysBetween = (a: string, b: string) => (a && b ? Math.max(1, Math.round((+new Date(`${b}T12:00:00Z`) - +new Date(`${a}T12:00:00Z`)) / 864e5)) : 3);
 
-export function TripConfirm({ trip: initial, transcript, files, onDone }: { trip: Trip; transcript: string; files?: AttachInfo; onDone: (t: Trip) => void }) {
+export function TripConfirm({ trip: initial, transcript, files, choices, onDone }: { trip: Trip; transcript: string; files?: AttachInfo; choices?: Choices; onDone: (t: Trip, note: string) => void }) {
   const [t, setT] = useState(initial);
+  const [note, setNote] = useState("");
   const [editing, setEditing] = useState(false);
   const days = daysBetween(t.pickupDate.value, t.returnDate.value);
   const you = { label: "You changed it", kind: "said" as const };
@@ -486,15 +489,16 @@ export function TripConfirm({ trip: initial, transcript, files, onDone }: { trip
     const ages = form.ages.split(/[ ,;]+/).map(Number).filter((n) => Number.isFinite(n) && n >= 0 && n < 18);
     const people = Math.max(1, Math.max(form.people, ages.length + 1));
     const ch = <K extends keyof Trip>(k: K, v: unknown, changed: boolean) => (changed ? ({ value: v, source: you } as Trip[K]) : t[k]);
-    const placeChanged = form.place !== t.pickupQuery.value;
+    const placeChanged = !!form.place && form.place !== t.pickupQuery.value;
     setT({
       ...t,
       pickupQuery: ch("pickupQuery", form.place, placeChanged),
       returnQuery: placeChanged ? { value: form.place, source: { label: "Same place as pickup", kind: "assumed" } } : t.returnQuery,
-      pickupDate: ch("pickupDate", form.date, form.date !== t.pickupDate.value),
+      pickupDate: ch("pickupDate", form.date, !!form.date && form.date !== t.pickupDate.value),
       pickupTime: ch("pickupTime", form.time, form.time !== t.pickupTime.value),
       returnTime: form.time !== t.pickupTime.value ? { value: form.time, source: { label: "Same time as pickup", kind: "assumed" } } : t.returnTime,
-      returnDate: ch("returnDate", addDaysTo(form.date, form.days), form.days !== days || form.date !== t.pickupDate.value),
+      // a return date nobody gave stays missing until they enter it (or change the number of days)
+      returnDate: form.date && (form.days !== days || (form.date !== t.pickupDate.value && !isMissing(t.returnDate))) ? ch("returnDate", addDaysTo(form.date, form.days), true) : t.returnDate,
       adults: ch("adults", people - ages.length, people !== t.adults.value + t.children.value.length || ages.length !== t.children.value.length),
       children: ch("children", ages.map((age) => ({ age })), form.ages !== t.children.value.map((c) => c.age).join(", ")),
       bags: ch("bags", form.bags, form.bags !== t.bags.value),
@@ -502,37 +506,47 @@ export function TripConfirm({ trip: initial, transcript, files, onDone }: { trip
     setEditing(false);
   }
 
-  const lines = tripLines(t);
-  const assumed = lines.filter((l) => l.s?.kind === "assumed").length;
+  /** Customer typed a required value we couldn't find in the input. A pickup place also fills an unknown return place. */
+  function enter(field: "pickupQuery" | "returnQuery" | "pickupDate" | "returnDate", value: string) {
+    const entered = { value, source: value ? { label: "You entered it", kind: "said" as const } : { label: "Needed", kind: "missing" as const } };
+    setT((cur) => ({
+      ...cur,
+      [field]: entered,
+      ...(field === "pickupQuery" && isMissing(cur.returnQuery) && value ? { returnQuery: { value, source: { label: "Same place as pickup", kind: "assumed" as const } } } : {}),
+    }));
+    if (field === "pickupQuery") setForm((f) => ({ ...f, place: value }));
+    if (field === "pickupDate") setForm((f) => ({ ...f, date: value }));
+  }
+
+  const missing = missingRequired(t);
+  const plan = buildOfferRequest(t, choices);
+  const picked = plan.rows.filter((r) => r.status === "added" || r.status === "changed");
+  const kept = plan.rows.filter((r) => r.status === "preset");
+  const facts = tripFacts(t);
+  const toCheck = facts.filter((f) => f.check);
   return (
-    <Screen footer={editing ? <Btn variant="dark" onClick={save}>Save changes</Btn> : <Btn onClick={() => onDone(t)}>Looks right</Btn>}>
-      <Header title="Here's your trip" sub={assumed ? `We filled in ${assumed} thing${assumed > 1 ? "s" : ""} you didn't mention. Check the dashed ones.` : lines.some((l) => l.s?.kind === "file") ? "Everything came from what you said and attached." : "Everything came from what you said."} step={1} />
+    <Screen footer={editing ? <Btn variant="dark" onClick={save}>Save changes</Btn> : <Btn onClick={() => onDone(t, note.trim())} disabled={missing.length > 0}>{missing.length ? `Fill in ${missing.length} missing field${missing.length > 1 ? "s" : ""}` : "Looks right"}</Btn>}>
+      <Header title="Here's your trip" sub={missing.length ? `${missing.length} thing${missing.length > 1 ? "s" : ""} needed before we can look for cars.` : toCheck.length ? `We estimated ${toCheck.length} thing${toCheck.length > 1 ? "s" : ""}. Have a quick look.` : facts.some((f) => f.source.kind === "email" || f.source.emailId) ? "Everything came from your travel emails." : facts.some((f) => f.source.kind === "file") ? "Everything came from what you said and attached." : "Everything came from what you said."} step={1} />
       <div className="space-y-3 px-5">
-        {transcript && <p className="rounded-2xl bg-ink/5 px-3.5 py-2.5 text-[13px] italic leading-snug text-ink-2">“{transcript}”</p>}
-        {!!files?.attached.length && (
-          <div className="flex flex-wrap items-center gap-1.5 text-[12.5px] text-ink-2">
-            <Paperclip size={12} />
-            {files.attached.map((n) => (
-              <span key={n} className={`rounded-full px-2 py-0.5 font-medium ${files.unread.includes(n) ? "bg-red-50 text-red-700 line-through" : "bg-sixt/10 text-sixt-dark"}`}>{n}</span>
+        {!editing && missing.length > 0 && (
+          <Card className="space-y-3 border border-red-200 text-[14px]">
+            <p className="flex items-center gap-2 text-[13.5px] font-semibold text-red-700"><CircleAlert size={15} /> Needed to search for cars</p>
+            {missing.map((m) => (
+              <Field key={m.key} label={`${m.label} · ${t[m.trip].source.label}`}>
+                {m.input === "date" ? (
+                  <input type="date" aria-label={m.label} min={m.trip === "returnDate" && !isMissing(t.pickupDate) ? t.pickupDate.value : undefined}
+                    onChange={(e) => enter(m.trip, e.target.value)} className="w-full rounded-lg bg-paper px-2 py-2 outline-none focus:ring-2 focus:ring-sixt/40" />
+                ) : (
+                  <input aria-label={m.label} placeholder="e.g. Munich Airport" onBlur={(e) => enter(m.trip, e.target.value.trim())}
+                    onKeyDown={(e) => { if (e.key === "Enter") enter(m.trip, (e.target as HTMLInputElement).value.trim()); }}
+                    className="w-full rounded-lg bg-paper px-3 py-2 outline-none focus:ring-2 focus:ring-sixt/40" />
+                )}
+              </Field>
             ))}
-            {files.unread.length > 0 && <span className="w-full text-red-700">Couldn&apos;t read {files.unread.join(", ")}. A screenshot usually works.</span>}
-          </div>
+          </Card>
         )}
         {!editing ? (
-          <Card className="py-1">
-            <div className="flex justify-end pt-2"><button onClick={() => setEditing(true)} className="flex items-center gap-1 rounded-full bg-ink/5 px-2.5 py-1 text-[12px] font-semibold text-ink-2 hover:bg-ink/10"><Pencil size={11} /> Edit</button></div>
-            <div className="divide-y divide-ink/5">
-              {lines.map((l) => (
-                <div key={l.k} className="fade-up flex items-start justify-between gap-3 py-2.5">
-                  <span className="pt-0.5 text-[13px] text-ink-3">{l.k}</span>
-                  <div className="text-right">
-                    <p className="text-[14.5px] font-semibold leading-tight">{l.v}</p>
-                    <div className="mt-1">{l.s && <SourceChip source={l.s} />}</div>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </Card>
+          <TripSummary t={t} facts={facts} toCheck={toCheck} transcript={transcript} files={files} onEdit={() => setEditing(true)} />
         ) : (
           <Card className="space-y-3 text-[14px]">
             <Field label="Pick up at"><input value={form.place} onChange={(e) => setForm({ ...form, place: e.target.value })} className="w-full rounded-lg bg-paper px-3 py-2 outline-none focus:ring-2 focus:ring-sixt/40" /></Field>
@@ -548,8 +562,157 @@ export function TripConfirm({ trip: initial, transcript, files, onDone }: { trip
             <Field label="Kids' ages (for child seats)"><input value={form.ages} placeholder="e.g. 5, 9" onChange={(e) => setForm({ ...form, ages: e.target.value })} className="w-full rounded-lg bg-paper px-3 py-2 outline-none focus:ring-2 focus:ring-sixt/40" /></Field>
           </Card>
         )}
+        {!editing && <NoteCard note={note} setNote={setNote} heard={!!transcript} />}
+        {/* no filter came from the trip: nothing worth a card */}
+        {!editing && picked.length > 0 && <SearchCard picked={picked} kept={kept} open={plan.open} />}
       </div>
     </Screen>
+  );
+}
+
+/** Free text for anything the trip didn't cover; it sets up the extras (child seats, second driver, skis...). */
+function NoteCard({ note, setNote, heard }: { note: string; setNote: (f: (n: string) => string) => void; heard: boolean }) {
+  return (
+    <Card>
+      <label htmlFor="note" className="text-[14px] font-semibold">{heard ? "Anything else?" : "Anything we should know?"}</label>
+      {!heard && <p className="mt-0.5 text-[12.5px] text-ink-3">Write it like a text message. We&apos;ll set up the extras.</p>}
+      <textarea
+        id="note"
+        value={note}
+        onChange={(e) => setNote(() => e.target.value)}
+        rows={2}
+        placeholder="e.g. child seat, extra luggage"
+        className="mt-2.5 w-full resize-none rounded-xl bg-paper p-3 text-[14.5px] outline-none ring-sixt/40 focus:ring-2"
+      />
+      <div className="mt-2 flex flex-wrap gap-1.5">
+        {["Second driver", "Roof box"].map((x) => (
+          <button key={x} onClick={() => setNote((n) => (n ? `${n}, ${x.toLowerCase()}` : x))} className="rounded-full border border-ink/10 px-2.5 py-1 text-[12px] text-ink-2 hover:bg-ink/5">+ {x}</button>
+        ))}
+      </div>
+    </Card>
+  );
+}
+
+// Every fact on the trip page with where it came from. Estimates ("assumed") are the ones worth a look; a return at the
+// same place as pickup is an obvious default, not something to check.
+type Fact = { label: string; value: string; source: Trip["pickupQuery"]["source"]; check: boolean };
+function tripFacts(t: Trip): Fact[] {
+  const given = (f: { source: { kind?: string } }) => f.source.kind !== "assumed" && f.source.kind !== "missing";
+  const kids = t.children.value.map((c) => `${c.age}`).join(" and ");
+  const people = t.adults.value + t.children.value.length;
+  const sameAsPickup = (label: string) => /same (place|branch|time) as pickup/i.test(label);
+  const raw: (Omit<Fact, "check"> | false)[] = [
+    !isMissing(t.pickupQuery) && { label: "Pickup place", value: t.pickupQuery.value, source: t.pickupQuery.source },
+    !isMissing(t.pickupDate) && { label: "Pickup date", value: fmtDate(t.pickupDate.value), source: t.pickupDate.source },
+    given(t.pickupTime) && { label: "Pickup time", value: t.pickupTime.value, source: t.pickupTime.source },
+    !isMissing(t.returnQuery) && { label: "Return place", value: t.returnQuery.value, source: t.returnQuery.source },
+    !isMissing(t.returnDate) && { label: "Return date", value: fmtDate(t.returnDate.value), source: t.returnDate.source },
+    given(t.returnTime) && { label: "Return time", value: t.returnTime.value, source: t.returnTime.source },
+    { label: "Travellers", value: `${people} ${people === 1 ? "person" : "people"}`, source: t.adults.source },
+    t.children.value.length > 0 && { label: "Kids", value: `aged ${kids}`, source: t.children.source },
+    { label: "Luggage", value: `${t.bags.value} bag${t.bags.value === 1 ? "" : "s"}`, source: t.bags.source },
+    { label: "Going to", value: t.destination.value, source: t.destination.source },
+  ];
+  return raw.filter((f): f is Omit<Fact, "check"> => !!f).map((f) => ({ ...f, check: f.source.kind === "assumed" && !sameAsPickup(f.source.label) && f.label !== "Going to" }));
+}
+
+/** The trip at a glance: where and when in big type, the rest on one line, estimates to check, sources on demand. */
+function TripSummary({ t, facts, toCheck, transcript, files, onEdit }: { t: Trip; facts: Fact[]; toCheck: Fact[]; transcript: string; files?: AttachInfo; onEdit: () => void }) {
+  const [why, setWhy] = useState(false);
+  const days = !isMissing(t.pickupDate) && !isMissing(t.returnDate) ? daysBetween(t.pickupDate.value, t.returnDate.value) : 0;
+  const time = (f: Trip["pickupTime"]) => (f.source.kind === "assumed" || isMissing(f) ? "" : `, ${f.value}`);
+  const sameReturn = !isMissing(t.returnQuery) && t.returnQuery.value === t.pickupQuery.value;
+  const people = t.adults.value + t.children.value.length;
+  const kids = t.children.value.map((c) => c.age).join(" and ");
+  const dest = t.destination.source.kind === "assumed" || t.destination.source.kind === "missing" ? "" : t.destination.value;
+  return (
+    <Card className="space-y-3">
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <p className="flex items-center gap-1.5 text-[17px] font-semibold leading-tight"><MapPin size={15} className="shrink-0 text-sixt" />{isMissing(t.pickupQuery) ? <span className="text-red-700">Place needed</span> : t.pickupQuery.value}</p>
+          <p className="mt-1 text-[14px] text-ink-2">
+            {isMissing(t.pickupDate) ? <span className="text-red-700">date needed</span> : `${fmtDate(t.pickupDate.value)}${time(t.pickupTime)}`}
+            {" → "}
+            {isMissing(t.returnDate) ? <span className="text-red-700">date needed</span> : `${fmtDate(t.returnDate.value)}${time(t.returnTime)}`}
+            {days > 0 && <span className="text-ink-3"> · {days} day{days > 1 ? "s" : ""}</span>}
+          </p>
+          {!sameReturn && !isMissing(t.returnQuery) && <p className="mt-0.5 text-[13px] text-ink-3">Return at {t.returnQuery.value}</p>}
+        </div>
+        <button onClick={onEdit} className="flex shrink-0 items-center gap-1 rounded-full bg-ink/5 px-2.5 py-1 text-[12px] font-semibold text-ink-2 hover:bg-ink/10"><Pencil size={11} /> Edit</button>
+      </div>
+      <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[13.5px] text-ink-2">
+        <span className="flex items-center gap-1"><Users size={13} className="text-ink-3" /> {people} {people === 1 ? "person" : "people"}{kids && ` (${t.children.value.length === 1 ? "kid" : "kids"} aged ${kids})`}</span>
+        <span className="flex items-center gap-1"><Briefcase size={13} className="text-ink-3" /> {t.bags.value} bag{t.bags.value === 1 ? "" : "s"}</span>
+        {dest && dest !== t.pickupQuery.value && <span className="flex items-center gap-1"><Plane size={13} className="text-ink-3" /> {dest}</span>}
+      </p>
+      {toCheck.length > 0 && (
+        <div className="space-y-1 rounded-xl border border-dashed border-ink/25 px-3 py-2">
+          <p className="flex items-center gap-1 text-[12px] font-semibold text-ink-2"><Sparkles size={11} className="text-sixt" /> Please check</p>
+          {toCheck.map((f) => (
+            <p key={f.label} className="text-[12.5px] leading-snug text-ink-2"><span className="font-medium text-ink">{f.label}:</span> {f.source.label.replace(/^Estimated:\s*/i, "")}</p>
+          ))}
+        </div>
+      )}
+      <div className="border-t border-ink/5 pt-2">
+        <button onClick={() => setWhy((w) => !w)} aria-expanded={why} className="flex items-center gap-1 text-[12.5px] font-medium text-ink-3 hover:text-ink">
+          <ChevronDown size={13} className={`transition ${why ? "rotate-180" : ""}`} /> How we got this
+        </button>
+        {why && (
+          <div className="fade-up mt-2 space-y-2">
+            {transcript && <p className="rounded-xl bg-ink/5 px-3 py-2 text-[12.5px] italic leading-snug text-ink-2">“{transcript}”</p>}
+            {!!files?.attached.length && (
+              <div className="flex flex-wrap items-center gap-1.5 text-[12px] text-ink-2">
+                <Paperclip size={12} />
+                {files.attached.map((n) => (
+                  <span key={n} className={`rounded-full px-2 py-0.5 font-medium ${files.unread.includes(n) ? "bg-red-50 text-red-700 line-through" : "bg-sixt/10 text-sixt-dark"}`}>{n}</span>
+                ))}
+              </div>
+            )}
+            <div className="divide-y divide-ink/5">
+              {facts.map((f) => (
+                <div key={f.label} className="flex items-start justify-between gap-3 py-1.5">
+                  <span className="shrink-0 whitespace-nowrap text-[12px] text-ink-3">{f.label}</span>
+                  <SourceChip source={f.source} />
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+      </div>
+      {/* unreadable files matter right away, not only behind the toggle */}
+      {!!files?.unread.length && <p className="text-[12.5px] text-red-700">Couldn&apos;t read {files.unread.join(", ")}. A screenshot usually works.</p>}
+    </Card>
+  );
+}
+
+/** What we'll ask SIXT for: each filter we set from the trip with its reason; standard values and open fields on demand. */
+function SearchCard({ picked, kept, open }: { picked: ReturnType<typeof buildOfferRequest>["rows"]; kept: ReturnType<typeof buildOfferRequest>["rows"]; open: string[] }) {
+  const [full, setFull] = useState(false);
+  return (
+    <Card className="space-y-2">
+      <p className="flex items-center gap-1.5 text-[13px] font-semibold text-ink-2"><Sparkles size={13} className="text-sixt" /> Car search</p>
+      <ul className="space-y-1.5">
+          {picked.map((r) => (
+            <li key={r.key} className="fade-up text-[13px] leading-snug">
+              <span className="font-semibold">{r.key === "car_group_types" ? r.value.charAt(0).toUpperCase() + r.value.slice(1) : `${r.label}: ${r.value}`}</span>
+              {r.reason && <span className="text-ink-2"> · {r.reason}</span>}
+            </li>
+          ))}
+      </ul>
+      {(kept.length > 0 || open.length > 0) && (
+        <div className="border-t border-ink/5 pt-2">
+          <button onClick={() => setFull((v) => !v)} aria-expanded={full} className="flex items-center gap-1 text-[12.5px] font-medium text-ink-3 hover:text-ink">
+            <ChevronDown size={13} className={`transition ${full ? "rotate-180" : ""}`} /> Full search
+          </button>
+          {full && (
+            <div className="fade-up mt-1.5 space-y-1 text-[12px] leading-snug text-ink-3">
+              {kept.length > 0 && <p><span className="font-medium text-ink-2">Standard:</span> {kept.map((r) => `${r.label} ${r.value.toLowerCase()}`).join(" · ")}</p>}
+              {open.length > 0 && <p><span className="font-medium text-ink-2">Left open:</span> {open.join(", ")}</p>}
+            </div>
+          )}
+        </div>
+      )}
+    </Card>
   );
 }
 
@@ -560,9 +723,8 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
 // ---------------------------------------------------------------- Booking (note → add-ons, real MCP)
 const ICON_FOR_CODE: Record<string, typeof Baby> = { BS: Baby, CS: Baby, BO: Baby, AD: UserPlus, NG: Navigation };
 
-export function BookingScreen({ trip: initialTrip, transcript = "", onBooked }: { trip: Trip; transcript?: string; onBooked: (b: PreparedBooking, reservationId: string, trip: Trip) => void }) {
+export function BookingScreen({ trip: initialTrip, transcript = "", note = "", search, onBooked }: { trip: Trip; transcript?: string; note?: string; search?: Choices; onBooked: (b: PreparedBooking, reservationId: string, trip: Trip) => void }) {
   const [trip, setTrip] = useState(initialTrip);
-  const [note, setNote] = useState("");
   const [dismissed, setDismissed] = useState<{ upsell?: boolean; day?: boolean }>({});
   // The two offers come from the first booking and stay on screen; the customer can pick either, both or none,
   // then we re-book once with everything they picked.
@@ -575,7 +737,8 @@ export function BookingScreen({ trip: initialTrip, transcript = "", onBooked }: 
   const [seenAll, setSeenAll] = useState(false);
   const onReachEnd = useCallback((atEnd: boolean) => { if (atEnd) setSeenAll(true); }, []);
   const [switching, setSwitching] = useState("");
-  const [state, setState] = useState<"edit" | "preparing" | "review" | "confirming" | "error">("edit");
+  // The note is written on the trip page, so the booking starts as soon as this screen opens
+  const [state, setState] = useState<"preparing" | "review" | "confirming" | "error">("preparing");
   const [booking, setBooking] = useState<PreparedBooking | null>(null);
   const [err, setErr] = useState("");
   const [updating, setUpdating] = useState(false);
@@ -610,11 +773,20 @@ export function BookingScreen({ trip: initialTrip, transcript = "", onBooked }: 
   // The spoken description doubles as the note: "our two kids, 5 and 9" sets up the child seats.
   const fullNote = [transcript, note].filter(Boolean).join("\n");
 
+  // Once per screen: a ref, not state, so React's dev double-mount can't hold two cars at SIXT
+  const started = useRef(false);
+  useEffect(() => {
+    if (started.current) return;
+    started.current = true;
+    prepare();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   async function prepare(options?: PrepareOptions, forTrip: Trip = trip, inline = false): Promise<boolean> {
     // inline: re-book in place (offers applied) — the review stays on screen, no new page, no re-scroll
     if (inline) setUpdating(true); else setState("preparing");
     setErr("");
-    const r = await fetch("/api/booking/prepare", { method: "POST", body: JSON.stringify({ trip: forTrip, note: fullNote, options }) });
+    const r = await fetch("/api/booking/prepare", { method: "POST", body: JSON.stringify({ trip: forTrip, note: fullNote, options, search }) });
     const d = await r.json();
     setSwitching("");
     if (inline) setUpdating(false);
@@ -666,8 +838,7 @@ export function BookingScreen({ trip: initialTrip, transcript = "", onBooked }: 
   }
 
   const footer =
-    state === "edit" ? <Btn onClick={() => prepare()}>Set up my rental</Btn>
-    : state === "preparing" ? <Btn disabled><Loader2 size={16} className="animate-spin" /> Talking to SIXT…</Btn>
+    state === "preparing" ? <Btn disabled><Loader2 size={16} className="animate-spin" /> Talking to SIXT…</Btn>
     : state === "review" && pending ? (
       <div className="space-y-2">
         <Btn onClick={applyPicks} disabled={updating}>
@@ -687,33 +858,13 @@ export function BookingScreen({ trip: initialTrip, transcript = "", onBooked }: 
       </div>
     )
     : state === "confirming" ? <Btn disabled><Loader2 size={16} className="animate-spin" /> Booking…</Btn>
-    : <Btn variant="dark" onClick={() => setState("edit")}>Try again</Btn>;
+    : <Btn variant="dark" onClick={() => prepare()}>Try again</Btn>;
 
   return (
     <>
     <Screen footer={footer} onReachEnd={state === "review" ? onReachEnd : undefined}>
       <Header title={trip.pickupQuery.value} sub={`${fmtDate(trip.pickupDate.value)} → ${fmtDate(trip.returnDate.value)} · ${people} travellers · ${trip.bags.value} bags`} step={2} />
       <div className="space-y-3 px-5">
-        {state === "edit" && (
-          <Card className="fade-up">
-            <label htmlFor="note" className="text-[16px] font-bold">{transcript ? "Anything else?" : "Anything we should know?"}</label>
-            <p className="mt-0.5 text-[13px] text-ink-3">{transcript ? "We already heard you. Add anything you forgot." : "Write it like a text message. We'll set up the extras."}</p>
-            <textarea
-              id="note"
-              value={note}
-              onChange={(e) => setNote(e.target.value)}
-              rows={3}
-              placeholder="We're travelling with our 3-year-old, and my wife will drive too"
-              className="mt-3 w-full resize-none rounded-xl bg-paper p-3 text-[15px] outline-none ring-sixt/40 focus:ring-2"
-            />
-            <div className="mt-2 flex flex-wrap gap-1.5">
-              {["My wife drives too", "We bring our own skis", "Need CarPlay"].map((s) => (
-                <button key={s} onClick={() => setNote((n) => (n ? `${n}, ${s.toLowerCase()}` : s))} className="rounded-full border border-ink/10 px-2.5 py-1 text-[12px] text-ink-2 hover:bg-ink/5">+ {s}</button>
-              ))}
-            </div>
-          </Card>
-        )}
-
         {state === "preparing" && (switching ? (
           <Card className="fade-up"><p className="flex items-center gap-2 text-[14px] font-medium"><Loader2 size={15} className="animate-spin text-sixt" /> {switching}</p><p className="mt-1 text-[12.5px] text-ink-3">Updating your reservation with SIXT.</p></Card>
         ) : <Preparing />)}

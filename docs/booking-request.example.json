@@ -1,0 +1,51 @@
+{
+  "$schema": "./booking-request.schema.json",
+
+  "pickup_location": { "query": "Rome Fiumicino Airport", "branch_id": "BRANCH:42992" },
+  "return_location": null,
+  "pickup_datetime": "2026-12-11T11:00",
+  "return_datetime": "2026-12-15T17:30",
+  "vehicle_type": "car",
+  "driver_age": 32,
+
+  "passengers": 3,
+  "bags": 4,
+  "transmission": "automatic",
+  "electric_only": false,
+  "built_in_navigation": false,
+  "car_groups": ["SMALL_SUV", "SUV", "STATION_WAGON", "HATCHBACK"],
+  "price_preference": "cheapest",
+  "offer_id": null,
+
+  "mileage_plan": "auto",
+  "protection_package": "smart",
+  "protection_extras": [],
+
+  "child_seats": { "baby": 1, "child": 0, "booster": 0 },
+  "additional_drivers": 0,
+  "cross_border": false,
+  "toll_pass": false,
+  "gps_carplay": false,
+  "comfort_features": true,
+  "ski_racks": 0,
+  "receipt_by_mail": false,
+
+  "driver": {
+    "first_name": "Andrei",
+    "last_name": "Ionescu",
+    "email": "andrei.ionescu.demo@example.com",
+    "phone_number": "+49 151 23456789",
+    "date_of_birth": "1994-05-17",
+    "street": "Leopoldstraße 21",
+    "city": "München",
+    "zip_code": "80802",
+    "country_code": "DE"
+  },
+
+  "whatsapp_updates": null,
+  "accepted_terms": false,
+  "agreed_total_price": null,
+
+  "currency": "EUR",
+  "language": "en"
+}

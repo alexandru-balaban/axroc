@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import {
   Plane, Home, Ticket, Mail, EyeOff, Check, Loader2, Sparkles, Users, Briefcase, MapPin, Baby, Shield, Fuel, Lock, LockOpen,
   Smartphone, Clock, CircleAlert, UserRound, Info, ChevronDown, ChevronRight, Gauge, Navigation, UserPlus, Pin,
-  Mic, Keyboard, Square, Pencil, CalendarPlus, History, Video, ShieldCheck, ScanSearch, Upload, Paperclip, FileText, Image as ImageIcon, X,
+  Mic, Keyboard, Square, Pencil, CalendarPlus, History, Video, ShieldCheck, ScanSearch, Upload, WalletCards, Paperclip, FileText, Image as ImageIcon, X,
 } from "lucide-react";
 import { Header, Btn, SourceChip, Card, Screen, GoogleG, fmtDate } from "./ui";
 import { CarTop } from "./car";
@@ -1042,16 +1042,25 @@ export function Pinned({ car, onNext }: { car: LotCar; onNext: () => void }) {
 }
 
 // ---------------------------------------------------------------- Wallet key + unlock
-export function Key({ car, reservationId, recorded, onWalkAround }: { car: LotCar; reservationId: string; recorded?: boolean; onWalkAround?: () => void }) {
+export function Key({ car, reservationId, recorded, onWalkAround, validFrom, validUntil, inWallet, onAddToWallet }: {
+  car: LotCar; reservationId: string; recorded?: boolean; onWalkAround?: () => void;
+  validFrom?: string; validUntil?: string; inWallet?: boolean; onAddToWallet?: () => void;
+}) {
   const [unlocked, setUnlocked] = useState(!!recorded);
   const [skipped, setSkipped] = useState(false);
+  const [adding, setAdding] = useState(false);
+  const when = (d?: string) => (d ? `${fmtDate(d)} ${d.slice(11, 16)}` : "");
+  function addToWallet() {
+    setAdding(true);
+    setTimeout(() => { setAdding(false); onAddToWallet?.(); }, 900);
+  }
   return (
     <div className="flex h-full flex-col px-5">
-      <p className="pt-1 text-[28px] font-bold">Wallet</p>
-      <div className="fade-up mt-3 overflow-hidden rounded-[20px] bg-sixt text-white shadow-[0_20px_40px_-12px_rgba(255,95,0,.55)]">
+      <p className="pt-1 text-[28px] font-bold">{inWallet ? "Wallet" : "Your car key"}</p>
+      <div className={`mt-3 overflow-hidden rounded-[20px] bg-sixt text-white shadow-[0_20px_40px_-12px_rgba(255,95,0,.55)] transition duration-700 ${adding ? "scale-95 opacity-60" : "fade-up"}`}>
         <div className="flex items-center justify-between px-4 pt-4">
           <span className="rounded-[4px] bg-white px-1.5 py-0.5 text-[11px] font-black text-sixt">SIXT</span>
-          <span className="text-[11px] font-semibold uppercase tracking-wider opacity-80">Car key</span>
+          <span className="text-[11px] font-semibold uppercase tracking-wider opacity-80">{inWallet ? "Car key · In Wallet" : "Car key"}</span>
         </div>
         <div className="flex items-end justify-between px-4 pb-4 pt-5">
           <div>
@@ -1060,22 +1069,39 @@ export function Key({ car, reservationId, recorded, onWalkAround }: { car: LotCa
           </div>
           <svg viewBox="-24 -42 48 84" className="h-20 w-11 -rotate-12 opacity-95"><CarTop body={car.body} fill="#fff" glass="#3a2418" /></svg>
         </div>
+        {validFrom && validUntil && (
+          <div className="flex justify-between border-t border-white/20 px-4 py-2 text-[11px]">
+            <span className="opacity-75">Valid for your whole stay</span>
+            <span className="font-semibold">{when(validFrom)} → {when(validUntil)}</span>
+          </div>
+        )}
         <div className="flex justify-between bg-black/10 px-4 py-2.5 text-[11px]">
           <span className="opacity-80">Andrei Ionescu</span>
           <span className="font-mono opacity-80">{reservationId}</span>
         </div>
       </div>
+      {!inWallet ? (
+        <div className="mt-3">
+          <button onClick={addToWallet} disabled={adding} className="flex w-full items-center justify-center gap-2.5 rounded-xl bg-black py-3 text-[14px] font-semibold text-white ring-1 ring-white/25 transition active:scale-[.98]">
+            {adding ? <Loader2 size={17} className="animate-spin" /> : <WalletCards size={18} />} {adding ? "Adding…" : "Add to Apple Wallet"}
+          </button>
+          <p className="mt-1.5 text-center text-[11px] text-white/45">Lock and unlock as often as you like until you return the car. Works offline.</p>
+        </div>
+      ) : (
+        <p className="fade-up mt-3 flex items-center justify-center gap-1.5 text-[12px] font-medium text-emerald-300"><Check size={14} /> Added to Wallet. Double-click the side button near the car.</p>
+      )}
       <div className="flex flex-1 flex-col items-center justify-center gap-5 pb-10 text-center">
         <button
-          onClick={() => setUnlocked(true)}
+          onClick={() => setUnlocked((u) => !u)}
           className={`flex h-28 w-28 items-center justify-center rounded-full transition duration-500 ${unlocked ? "scale-110 bg-emerald-500" : "pulse-ring bg-white/10 hover:bg-white/15"}`}
-          aria-label="Unlock car"
+          aria-label={unlocked ? "Lock car" : "Unlock car"}
         >
           {unlocked ? <LockOpen size={44} /> : <Lock size={44} />}
         </button>
         {unlocked ? (
           <div className="fade-up w-full">
             <p className="text-[20px] font-bold">Unlocked</p>
+            {inWallet && <p className="text-[11.5px] text-white/45">Tap again to lock. Your key works until the car is back.</p>}
             {recorded || skipped ? (
               <>
                 {recorded && <p className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-emerald-500/15 px-3 py-1 text-[12px] font-semibold text-emerald-300"><ShieldCheck size={13} /> Car condition saved</p>}

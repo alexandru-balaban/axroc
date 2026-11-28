@@ -16,6 +16,7 @@ export default function Demo() {
   const [pinned, setPinned] = useState<LotCar | null>(null);
   const [car, setCar] = useState<LotCar | null>(null);
   const [recorded, setRecorded] = useState(false);
+  const [inWallet, setInWallet] = useState(false);
 
   const skip =
     step === "confirmed" ? { label: "jump to 24h before pickup", to: "checkin" as Step }
@@ -38,7 +39,7 @@ export default function Demo() {
       {step === "checkin" && trip && booking && <Lot trip={trip} b={booking} mode="checkin" onTake={(c) => { setPinned(c); setStep("pinned"); }} />}
       {step === "pinned" && pinned && <Pinned car={pinned} onNext={() => setStep("arrived")} />}
       {step === "arrived" && trip && booking && <Lot trip={trip} b={booking} mode="arrived" pinned={pinned} onTake={(c) => { setCar(c); setStep("key"); }} />}
-      {step === "key" && car && <Key key={String(recorded)} car={car} reservationId={reservationId} recorded={recorded} onWalkAround={() => setStep("walk")} />}
+      {step === "key" && car && <Key key={String(recorded)} car={car} reservationId={reservationId} recorded={recorded} onWalkAround={() => setStep("walk")} validFrom={booking?.summary.pickup_at} validUntil={booking?.summary.return_at} inWallet={inWallet} onAddToWallet={() => setInWallet(true)} />}
       {step === "walk" && car && <WalkAround car={car} reservationId={reservationId} onDone={() => { setRecorded(true); setStep("key"); }} />}
     </Phone>
   );

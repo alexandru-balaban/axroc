@@ -8,7 +8,7 @@ import {
 import { Header, Btn, SourceChip, Card, Screen, GoogleG, fmtDate } from "./ui";
 import { CarTop } from "./car";
 import { LotMap } from "./lotmap";
-import type { Trip, PreparedBooking, LotCar, AddOnChoice, PrepareOptions } from "@/lib/types";
+import type { Trip, PreparedBooking, LotCar, AddOnChoice, PrepareOptions, Body } from "@/lib/types";
 import { EXAMPLE_TRANSCRIPT } from "@/lib/voice-example";
 import { DEMO_DAMAGES, type ConditionReport } from "@/lib/condition";
 import type { ClassifiedEmail } from "@/lib/vacation-filter";
@@ -17,43 +17,74 @@ const USER = { name: "Andrei Ionescu", email: "andrei.ionescu.demo@example.com" 
 
 // ---------------------------------------------------------------- Welcome
 export function Welcome({ onVoice, onGmail }: { onVoice: () => void; onGmail: () => void }) {
+  // Hero: a full-bleed, top-down parking level. Your car is lit in orange and the route leads to it,
+  // which is the whole product in one picture.
+  const W = 370, H = 450, SW = 66, OFF = -14, Y = 64; // Y: rows start below the status bar so the logo sits on clear asphalt
+  const topRow: Body[] = ["sedan", "suv", "compact", "wagon", "sedan", "suv"];
+  const botRow: Body[] = ["suv", "compact", "sedan", "van", "sedan", "wagon"];
+  const MINE = 2; // index in bottom row
+  const cx = (i: number) => OFF + SW / 2 + i * SW;
   return (
-    <Screen
-      footer={
-        <div className="space-y-3">
-          <button onClick={onVoice} className="pulse-ring flex w-full items-center justify-center gap-3 rounded-2xl bg-sixt px-4 py-4 text-[16px] font-semibold text-white transition active:scale-[.98]">
-            <Mic size={20} /> Tell me about your trip
-          </button>
-          <button onClick={onGmail} className="flex w-full items-center justify-center gap-2 py-1 text-[13px] text-white/55 hover:text-white">
-            <GoogleG size={14} /> or import it from Gmail
-          </button>
-        </div>
-      }
-    >
-      <div className="px-6 pt-4">
-        <span className="rounded-[4px] bg-sixt px-2 py-1 text-sm font-black">SIXT</span>
-        {/* little top-down lot illustration */}
-        <svg viewBox="0 0 300 150" className="mt-8 w-full">
-          {[0, 1, 2, 3, 4].map((i) => (
-            <g key={i}>
-              <line x1={20 + i * 55} y1={10} x2={20 + i * 55} y2={140} stroke="rgba(255,255,255,.15)" strokeWidth={1.5} />
-              {i < 4 && (
-                <g transform={`translate(${47 + i * 55},75)`} opacity={i === 2 ? 1 : 0.9}>
-                  <CarTop body={(["compact", "sedan", "suv", "wagon"] as const)[i]} fill={i === 2 ? "#ff5f00" : "#3a3a3a"} glass={i === 2 ? "#2a1a10" : "#222"} />
-                </g>
-              )}
+    <div className="relative flex h-full flex-col">
+      <div className="relative -mt-12 shrink-0">
+        <svg viewBox={`0 0 ${W} ${H}`} className="block w-full" aria-hidden>
+          <defs>
+            <radialGradient id="spot" cx="50%" cy="50%" r="50%">
+              <stop offset="0%" stopColor="#ff5f00" stopOpacity=".28" />
+              <stop offset="100%" stopColor="#ff5f00" stopOpacity="0" />
+            </radialGradient>
+            <linearGradient id="fade" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor="#191919" stopOpacity="0" />
+              <stop offset="100%" stopColor="#191919" stopOpacity="1" />
+            </linearGradient>
+          </defs>
+          <rect width={W} height={H} fill="#141414" />
+          {/* lane */}
+          <rect x={0} y={150 + Y} width={W} height={70} fill="#1b1b1b" />
+          <line x1={0} y1={185 + Y} x2={W} y2={185 + Y} stroke="rgba(255,255,255,.12)" strokeWidth={1.5} strokeDasharray="10 10" />
+          {/* bays */}
+          {Array.from({ length: 7 }).map((_, i) => (
+            <g key={i} stroke="rgba(255,255,255,.14)" strokeWidth={1.4}>
+              <line x1={OFF + i * SW} y1={40 + Y} x2={OFF + i * SW} y2={150 + Y} />
+              <line x1={OFF + i * SW} y1={220 + Y} x2={OFF + i * SW} y2={330 + Y} />
             </g>
           ))}
-          <circle cx={157} cy={75} r={44} fill="none" stroke="#ff5f00" strokeWidth={1.5} strokeDasharray="3 5" />
+          {/* spotlight on your car */}
+          <circle cx={cx(MINE)} cy={275 + Y} r={70} fill="url(#spot)" />
+          {topRow.map((b, i) => (
+            <g key={`t${i}`} transform={`translate(${cx(i)},${96 + Y}) rotate(180) scale(1.18)`}><CarTop body={b} fill={i % 2 ? "#2f2f2f" : "#383838"} glass="#1c1c1c" stroke="rgba(0,0,0,.4)" /></g>
+          ))}
+          {botRow.map((b, i) => (
+            <g key={`b${i}`} transform={`translate(${cx(i)},${275 + Y}) scale(1.18)`}>
+              <CarTop body={b} fill={i === MINE ? "#ff5f00" : i % 2 ? "#383838" : "#2f2f2f"} glass={i === MINE ? "#2a1a10" : "#1c1c1c"} stroke={i === MINE ? "rgba(255,255,255,.55)" : "rgba(0,0,0,.4)"} />
+            </g>
+          ))}
+          {/* route: from you, along the lane, into your bay */}
+          <path d={`M${W - 34},${185 + Y} L${cx(MINE)},${185 + Y} L${cx(MINE)},${224 + Y}`} fill="none" stroke="#ff5f00" strokeWidth={3} strokeLinecap="round" strokeDasharray="2 7" className="route" />
+          <circle cx={W - 34} cy={185 + Y} r={11} fill="#3b82f6" opacity=".25" className="you-pulse" />
+          <circle cx={W - 34} cy={185 + Y} r={6} fill="#3b82f6" stroke="#fff" strokeWidth={2} />
+          <rect x={0} y={H - 110} width={W} height={110} fill="url(#fade)" />
         </svg>
-        <h1 className="mt-8 text-[40px] font-black uppercase leading-[0.95] tracking-tight">
-          Just tell us where you&apos;re going.
-        </h1>
-        <p className="mt-4 text-[16px] leading-relaxed text-white/60">
-          No forms and no counter. Describe your trip in one sentence, we set up the rental, and on the lot you pick the exact car you want.
-        </p>
+        <span className="absolute left-6 top-[58px] rounded-[4px] bg-sixt px-2 py-1 text-[13px] font-black text-white">SIXT</span>
       </div>
-    </Screen>
+
+      <div className="relative z-10 mt-1 flex flex-1 flex-col px-6">
+        <h1 className="text-balance text-[38px] font-black uppercase leading-[0.94] tracking-[-0.02em]">
+          Just tell us where you&apos;re going
+        </h1>
+        <p className="mt-3 text-pretty text-[16px] leading-snug text-white/65">
+          One sentence. We set up the rental, and on the lot you pick the exact car.
+        </p>
+        <div className="mt-auto space-y-2 pb-8 pt-6">
+          <button onClick={onVoice} className="flex min-h-[56px] w-full items-center justify-center gap-2.5 rounded-2xl bg-sixt text-[17px] font-semibold text-white shadow-[0_10px_24px_-10px_rgba(255,95,0,.7)] transition duration-150 hover:bg-sixt-dark active:scale-[.98]">
+            <Mic size={20} /> Tell me about your trip
+          </button>
+          <button onClick={onGmail} className="flex min-h-11 w-full items-center justify-center gap-2 text-[14px] text-white/60 hover:text-white">
+            <GoogleG size={15} /> Import it from Gmail instead
+          </button>
+        </div>
+      </div>
+    </div>
   );
 }
 

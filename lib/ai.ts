@@ -25,8 +25,7 @@ export async function extractTrip(emails: Email[]): Promise<{ trip: Trip; ai: bo
 }
 
 /** LLM output varies run to run: fill any missing or malformed field from the fallback so the UI never crashes. */
-function normalizeTrip(t: Partial<Trip>): Trip {
-  const fb = fallbackTrip();
+export function normalizeTrip(t: Partial<Trip>, fb: Trip = fallbackTrip()): Trip {
   const field = <K extends keyof Trip>(k: K, ok: (v: unknown) => boolean): Trip[K] => {
     const f = t[k] as { value?: unknown; source?: { label?: string } } | undefined;
     if (!f || !ok(f.value)) return fb[k];

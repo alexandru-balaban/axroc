@@ -1,6 +1,8 @@
 import { callTool } from "./mcp";
 import { chooseAddOns, recommendProtection } from "./ai";
-import type { AddOn, AddOnChoice, Driver, Offer, PreparedBooking, ProtectionOption, Trip, TraceStep } from "./types";
+import type { AddOn, AddOnChoice, Driver, ExtraDay, Offer, PreparedBooking, PrepareOptions, ProtectionOption, Trip, TraceStep, Upsell } from "./types";
+import { askJson } from "./llm";
+import { historyProfile, PAST_RENTALS } from "./history";
 
 const LANG = "en";
 
@@ -29,7 +31,7 @@ function pickOffer(offers: Offer[], trip: Trip): Offer {
   return [...offers].sort((a, b) => score(a) - score(b))[0];
 }
 
-export async function prepareBooking(trip: Trip, note: string, driver: Driver): Promise<PreparedBooking> {
+export async function prepareBooking(trip: Trip, note: string, driver: Driver, opts: PrepareOptions = {}): Promise<PreparedBooking> {
   const trace: TraceStep[] = [];
   const people = trip.adults.value + trip.children.value.length;
 
@@ -39,24 +41,32 @@ export async function prepareBooking(trip: Trip, note: string, driver: Driver): 
       ? pickup
       : await selectLocation(trip.returnQuery.value, 2, trace);
 
-  const offersRes = await callTool<any>(
-    "GetOffers",
-    {
-      pickup_location_selection_id: pickup.id,
-      return_location_selection_id: ret.id,
-      pickup_date: trip.pickupDate.value,
-      return_date: trip.returnDate.value,
-      pickup_time: trip.pickupTime.value,
-      return_time: trip.returnTime.value,
-      min_passengers_count: people,
-      language: LANG,
-    },
-    trace,
-    `Find cars for ${people} people`,
-  );
-  const offers: Offer[] = (offersRes.offers ?? []).map(normalizeOffer);
+  const search = {
+    pickup_location_selection_id: pickup.id,
+    return_location_selection_id: ret.id,
+    pickup_date: trip.pickupDate.value,
+    return_date: trip.returnDate.value,
+    pickup_time: trip.pickupTime.value,
+    return_time: trip.returnTime.value,
+    min_passengers_count: people,
+    language: LANG,
+  };
+  const offersRes = await callTool<any>("GetOffers", search, trace, `Find cars for ${people} people`);
+  let offers: Offer[] = (offersRes.offers ?? []).map(normalizeOffer);
+  if (offersRes.has_more) {
+    // Second page: more choice for the upsell (results come cheapest first)
+    const p2 = await callTool<any>("GetOffers", { ...search, offer_matrix_id: offersRes.offer_matrix_id, page: 2 }, trace, "Look at more cars").catch(() => null);
+    offers = [...offers, ...((p2?.offers ?? []) as any[]).map(normalizeOffer)];
+  }
   if (!offers.length) throw new Error("No cars available for these dates");
-  const offer = pickOffer(offers, trip);
+  const offer = (opts.offerId && offers.find((o) => o.offer_id === opts.offerId)) || pickOffer(offers, trip);
+  const days = rentalDays(trip);
+
+  // Upsell 1: a better car, 10-15% more, picked from what this customer rented before
+  const upsell = opts.offerId ? undefined : await pickUpsell(offers, offer, trip);
+
+  // Upsell 2: one more day. Priced with a real search so the number is SIXT's, not ours.
+  let extraDay = await priceExtraDay(search, offer, trip, days, trace);
 
   const created = await callTool<any>(
     "CreateBooking",
@@ -78,11 +88,13 @@ export async function prepareBooking(trip: Trip, note: string, driver: Driver): 
   const packages: ProtectionOption[] = (prot.packages ?? []).map((p: any) => ({
     id: String(p.id), name: p.name, price_label: p.price_label, deductible_text: p.deductible_text, features: p.features, stars: p.stars,
   }));
-  const protection = recommendProtection(trip, prot.packages ?? []);
+  const recommended = recommendProtection(trip, prot.packages ?? []);
+  const chosenPkg = opts.packageId ? packages.find((p) => p.id === opts.packageId) : undefined;
+  const protection = chosenPkg ? { id: chosenPkg.id, name: chosenPkg.name, reason: chosenPkg.id === recommended.id ? recommended.reason : `Your choice. ${chosenPkg.deductible_text ?? ""}`.trim() } : recommended;
 
   const addonsRes = await callTool<any>("GetAddOns", base, trace, "Load extras");
   const available: AddOn[] = (addonsRes.addons ?? []).map((a: any) => ({ ...a, is_protection: !!a.is_protection }));
-  const addOns = await chooseAddOns(trip, note, available);
+  const addOns = opts.addOns ?? (await chooseAddOns(trip, note, available));
 
   await callTool(
     "ConfigureAddOns",
@@ -90,6 +102,14 @@ export async function prepareBooking(trip: Trip, note: string, driver: Driver): 
     trace,
     `Add ${protection.name}${addOns.length ? " + " + addOns.map((a) => a.title).join(", ") : ""}`,
   );
+
+  // The extra-day price must include one more day of protection and per-day extras, not just the car
+  if (extraDay) {
+    const perDay = (label?: string) => (label && /day/.test(label) ? parseFloat(label) || 0 : 0);
+    const protPerDay = Number((prot.packages ?? []).find((p: any) => String(p.id) === protection.id)?.price ?? 0);
+    const extrasPerDay = addOns.reduce((sum, a) => sum + perDay(a.price_label ?? available.find((x) => x.charge_code === a.charge_code)?.price_label) * a.quantity, 0);
+    extraDay.extraTotal = Math.round((extraDay.extraTotal + protPerDay + extrasPerDay) * 100) / 100;
+  }
 
   await callTool("ConfigureDriver", { ...base, ...driver }, trace, `Driver: ${driver.first_name} ${driver.last_name}`);
 
@@ -103,6 +123,9 @@ export async function prepareBooking(trip: Trip, note: string, driver: Driver): 
     protection,
     packages,
     available: available.filter((a) => !a.is_protection),
+    days,
+    upsell,
+    extraDay,
     summary: {
       total_price: s.total_price,
       pickup_at: s.pickup_at,
@@ -115,6 +138,70 @@ export async function prepareBooking(trip: Trip, note: string, driver: Driver): 
     },
     trace,
   };
+}
+
+function rentalDays(trip: Trip) {
+  const a = new Date(`${trip.pickupDate.value}T${trip.pickupTime.value}`);
+  const b = new Date(`${trip.returnDate.value}T${trip.returnTime.value}`);
+  return Math.max(1, Math.ceil((+b - +a) / 864e5 - 0.05));
+}
+
+const addDay = (date: string) => {
+  const d = new Date(`${date}T12:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + 1);
+  return d.toISOString().slice(0, 10);
+};
+
+const total = (o: Offer) => o.price_total.display_amount.value;
+
+/** Better car for +10-15%: fits the group, at least as much luggage room, ideally the class they keep renting. */
+async function pickUpsell(offers: Offer[], base: Offer, trip: Trip): Promise<Upsell | undefined> {
+  const people = trip.adults.value + trip.children.value.length;
+  const prof = historyProfile();
+  const b = total(base);
+  const better = (o: Offer) =>
+    o.offer_id !== base.offer_id && o.passengers_count >= people && o.bags_count >= base.bags_count &&
+    (o.group_type !== base.group_type || o.bags_count > base.bags_count || o.title !== base.title);
+  const score = (o: Offer) => {
+    const pct = (total(o) - b) / b;
+    return Math.abs(pct - 0.125) * 10 + (o.group_type === prof.favGroup || o.group_type.includes(prof.favGroup) ? 0 : 0.6) + (o.transmission_type === "automatic" ? 0 : 0.4);
+  };
+  const inBand = offers.filter((o) => better(o) && total(o) > b * 1.07 && total(o) <= b * 1.2);
+  const pool = inBand.length ? inBand : offers.filter((o) => better(o) && total(o) > b && total(o) <= b * 1.3);
+  const pick = [...pool].sort((x, y) => score(x) - score(y))[0];
+  if (!pick) return undefined;
+  const extraTotal = Math.round((total(pick) - b) * 100) / 100;
+  const pct = Math.round(((total(pick) - b) / b) * 100);
+
+  const llm = await askJson<{ reason: string }>(
+    `You are a SIXT agent suggesting ONE upgrade to a customer, based on their past rentals and this trip. Be honest and specific, max 25 words,
+no hype, second person. Mention one concrete thing from their history and one concrete benefit for this trip. Schema: {"reason":string}`,
+    JSON.stringify({ past: PAST_RENTALS, trip: { destination: trip.destination.value, people, bags: trip.bags.value, hints: trip.hints }, current: { title: base.title, group: base.group_type, bags: base.bags_count, transmission: base.transmission_type }, upgrade: { title: pick.title, group: pick.group_type, bags: pick.bags_count, transmission: pick.transmission_type, extra: `€${extraTotal}` } }),
+  );
+  const fav = prof.favGroup.toLowerCase().replace(/_/g, " ");
+  const reason = llm?.reason ?? (
+    pick.group_type === prof.favGroup
+      ? `You chose a ${fav} on ${prof.favCount} of your last ${prof.count} SIXT trips. The ${pick.title} gives you ${pick.bags_count} bags of room${pick.transmission_type === "automatic" ? " and an automatic" : ""} for this trip.`
+      : `Based on your last ${prof.count} rentals (${prof.cars.slice(0, 2).join(", ")}), the ${pick.title} is closer to what you usually drive: ${pick.bags_count} bags, ${pick.transmission_type}.`
+  );
+  return { offer: pick, extraTotal, pct, reason, basedOn: prof.count };
+}
+
+async function priceExtraDay(search: Record<string, unknown>, offer: Offer, trip: Trip, days: number, trace: TraceStep[]): Promise<ExtraDay | undefined> {
+  const newReturnDate = addDay(trip.returnDate.value);
+  const res = await callTool<any>("GetOffers", { ...search, return_date: newReturnDate }, trace, `Price ${days + 1} days instead of ${days}`).catch(() => null);
+  let list: Offer[] = (res?.offers ?? []).map(normalizeOffer);
+  const find = () => list.find((o) => o.offer_id === offer.offer_id);
+  if (!find() && res?.has_more) {
+    // Results are cheapest first, 8 per page: a pricier car can be on page 2
+    const p2 = await callTool<any>("GetOffers", { ...search, return_date: newReturnDate, offer_matrix_id: res.offer_matrix_id, page: 2 }, trace, "Price the extra day (page 2)").catch(() => null);
+    list = [...list, ...((p2?.offers ?? []) as any[]).map(normalizeOffer)];
+  }
+  const same = list.find((o) => o.offer_id === offer.offer_id) ?? list.find((o) => o.title === offer.title && o.transmission_type === offer.transmission_type);
+  if (!same) return undefined;
+  const extraTotal = Math.round((total(same) - total(offer)) * 100) / 100;
+  if (extraTotal < 0 || extraTotal > total(offer)) return undefined;
+  return { days: days + 1, newReturnDate, extraTotal };
 }
 
 /** Customer edits the review: change protection package and/or extras, then re-read price and terms. */

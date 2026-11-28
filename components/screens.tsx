@@ -1,27 +1,31 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   Plane, Home, Ticket, Mail, EyeOff, Check, Loader2, Sparkles, Users, Briefcase, MapPin, Baby, Shield, Fuel, Lock, LockOpen,
   Smartphone, Clock, CircleAlert, UserRound, Info, ChevronDown, ChevronRight, Gauge, Navigation, UserPlus, Pin,
+  Mic, Keyboard, Square, Pencil, CalendarPlus, TrendingUp, History,
 } from "lucide-react";
 import { Header, Btn, SourceChip, Card, Screen, GoogleG, fmtDate } from "./ui";
 import { CarTop } from "./car";
 import { LotMap } from "./lotmap";
-import type { Trip, PreparedBooking, LotCar, AddOnChoice } from "@/lib/types";
+import type { Trip, PreparedBooking, LotCar, AddOnChoice, PrepareOptions } from "@/lib/types";
+import { EXAMPLE_TRANSCRIPT } from "@/lib/voice-example";
 import type { ClassifiedEmail } from "@/lib/vacation-filter";
 
 const USER = { name: "Andrei Ionescu", email: "andrei.ionescu.demo@example.com" };
 
 // ---------------------------------------------------------------- Welcome
-export function Welcome({ onNext }: { onNext: () => void }) {
+export function Welcome({ onVoice, onGmail }: { onVoice: () => void; onGmail: () => void }) {
   return (
     <Screen
       footer={
         <div className="space-y-3">
-          <button onClick={onNext} className="flex w-full items-center justify-center gap-3 rounded-full bg-white px-4 py-3.5 text-[15px] font-medium text-[#1f1f1f] transition active:scale-[.98]">
-            <GoogleG size={20} /> Continue with Google
+          <button onClick={onVoice} className="pulse-ring flex w-full items-center justify-center gap-3 rounded-2xl bg-sixt px-4 py-4 text-[16px] font-semibold text-white transition active:scale-[.98]">
+            <Mic size={20} /> Tell me about your trip
           </button>
-          <p className="text-center text-[11px] leading-snug text-white/40">We only read travel confirmations: flights, hotels and tickets.</p>
+          <button onClick={onGmail} className="flex w-full items-center justify-center gap-2 py-1 text-[12.5px] text-white/55 hover:text-white">
+            <GoogleG size={14} /> or import it from Gmail
+          </button>
         </div>
       }
     >
@@ -42,10 +46,10 @@ export function Welcome({ onNext }: { onNext: () => void }) {
           <circle cx={157} cy={75} r={44} fill="none" stroke="#ff5f00" strokeWidth={1.5} strokeDasharray="3 5" />
         </svg>
         <h1 className="mt-8 text-[40px] font-black uppercase leading-[0.95] tracking-tight">
-          Your trip is already in your inbox.
+          Just tell us where you&apos;re going.
         </h1>
         <p className="mt-4 text-[15px] leading-relaxed text-white/60">
-          No forms and no counter. We plan the rental from your travel emails, and on the lot you pick the exact car you want.
+          No forms and no counter. Describe your trip in one sentence, we set up the rental, and on the lot you pick the exact car you want.
         </p>
       </div>
     </Screen>
@@ -241,17 +245,216 @@ function tripLines(t: Trip) {
   return [
     { k: "Pick up", v: `${t.pickupQuery.value}, ${fmtDate(t.pickupDate.value)} ${t.pickupTime.value}`, s: t.pickupTime.source },
     { k: "Return", v: `${same ? "Same place" : t.returnQuery.value}, ${fmtDate(t.returnDate.value)} ${t.returnTime.value}`, s: t.returnTime.source },
-    { k: "Travellers", v: `${t.adults.value} adults${kids ? ` + ${kids}` : ""}`, s: t.adults.source },
+    { k: "Travellers", v: `${t.adults.value + t.children.value.length} people${kids ? ` (kids: ${kids})` : ""}`, s: t.children.value.length ? t.children.source : t.adults.source },
     { k: "Luggage", v: `${t.bags.value} bags`, s: t.bags.source },
     { k: "Going to", v: t.destination.value, s: t.destination.source },
   ];
 }
 
+
+// ---------------------------------------------------------------- Voice: tell us about your trip
+type SR = { lang: string; continuous: boolean; interimResults: boolean; start: () => void; stop: () => void; onresult: ((e: any) => void) | null; onend: (() => void) | null; onerror: ((e: any) => void) | null };
+
+export function Voice({ onDone }: { onDone: (trip: Trip, transcript: string) => void }) {
+  const [mode, setMode] = useState<"idle" | "listening" | "typing" | "thinking">("idle");
+  const [text, setText] = useState("");
+  const [interim, setInterim] = useState("");
+  const [err, setErr] = useState("");
+  const recRef = useRef<SR | null>(null);
+  const finalRef = useRef("");
+  const supported = typeof window !== "undefined" && ("SpeechRecognition" in window || "webkitSpeechRecognition" in window);
+
+  function listen() {
+    setErr("");
+    const Ctor = (window as any).SpeechRecognition ?? (window as any).webkitSpeechRecognition;
+    if (!Ctor) { setMode("typing"); return; }
+    const rec: SR = new Ctor();
+    rec.lang = "en-US";
+    rec.continuous = true;
+    rec.interimResults = true;
+    finalRef.current = text ? text + " " : "";
+    rec.onresult = (e: any) => {
+      let fin = "", tmp = "";
+      for (let i = e.resultIndex; i < e.results.length; i++) {
+        const r = e.results[i];
+        if (r.isFinal) fin += r[0].transcript; else tmp += r[0].transcript;
+      }
+      if (fin) { finalRef.current += fin + " "; setText(finalRef.current.trim()); }
+      setInterim(tmp);
+    };
+    rec.onerror = (e: any) => { setErr(e.error === "not-allowed" ? "Microphone blocked. Allow it in the browser, or type instead." : `Couldn't hear you (${e.error}). Try again or type.`); setMode("idle"); };
+    rec.onend = () => { setInterim(""); setMode((m) => (m === "listening" ? "idle" : m)); };
+    recRef.current = rec;
+    rec.start();
+    setMode("listening");
+  }
+  function stop() { recRef.current?.stop(); setMode("idle"); }
+  useEffect(() => () => recRef.current?.stop(), []);
+
+  // Demo safety net: "type" the example as if it were being heard
+  function example() {
+    stop();
+    setMode("listening");
+    let i = 0;
+    const words = EXAMPLE_TRANSCRIPT.split(" ");
+    const iv = setInterval(() => {
+      i++;
+      setText(words.slice(0, i).join(" "));
+      if (i >= words.length) { clearInterval(iv); setMode("idle"); }
+    }, 70);
+  }
+
+  async function submit() {
+    const transcript = (text + " " + interim).trim();
+    if (!transcript) { setErr("Say or type a sentence about your trip first."); return; }
+    stop();
+    setMode("thinking");
+    const r = await fetch("/api/trip", { method: "POST", body: JSON.stringify({ transcript }) });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok || !d.trip) { setErr(d.error ?? "Couldn't understand that. Try again."); setMode("idle"); return; }
+    onDone(d.trip, transcript);
+  }
+
+  const shown = (text + (interim ? " " + interim : "")).trim();
+  return (
+    <Screen
+      footer={
+        <div className="space-y-2">
+          <Btn onClick={submit} disabled={mode === "thinking" || mode === "listening" || !shown}>
+            {mode === "thinking" ? <><Loader2 size={16} className="animate-spin" /> Planning your trip…</> : "Plan my rental"}
+          </Btn>
+          <div className="flex justify-center gap-4 text-[12px] text-ink/50">
+            <button onClick={() => { stop(); setMode("typing"); }} className="flex items-center gap-1 hover:text-ink"><Keyboard size={13} /> Type instead</button>
+            <button onClick={example} className="flex items-center gap-1 hover:text-ink"><Sparkles size={13} /> Use an example</button>
+          </div>
+        </div>
+      }
+    >
+      <Header title="Tell me about your trip" sub="Where, when, how many of you, anything special. Talk like you would to a friend." kicker="Step 1 of 3" />
+      <div className="px-5">
+        {mode === "typing" ? (
+          <Card>
+            <textarea
+              autoFocus
+              value={text}
+              onChange={(e) => setText(e.target.value)}
+              rows={6}
+              placeholder={EXAMPLE_TRANSCRIPT}
+              className="w-full resize-none rounded-xl bg-paper p-3 text-[14px] outline-none ring-sixt/40 focus:ring-2"
+            />
+          </Card>
+        ) : (
+          <div className="flex flex-col items-center pt-4">
+            <button
+              onClick={mode === "listening" ? stop : listen}
+              aria-label={mode === "listening" ? "Stop listening" : "Start talking"}
+              className={`flex h-32 w-32 items-center justify-center rounded-full text-white transition active:scale-95 ${mode === "listening" ? "pulse-ring bg-sixt" : "bg-ink hover:bg-black"}`}
+            >
+              {mode === "listening" ? <Square size={36} fill="currentColor" /> : <Mic size={48} />}
+            </button>
+            <p className="mt-4 text-[13px] text-ink/50">
+              {mode === "listening" ? "Listening… tap to stop" : supported ? "Tap and talk" : "Voice isn't supported in this browser. Type instead."}
+            </p>
+            <div className="mt-5 min-h-[120px] w-full rounded-2xl bg-white p-4 text-[16px] leading-relaxed shadow-[0_1px_3px_rgba(0,0,0,.06)]">
+              {shown ? (
+                <p>“{text}{interim && <span className="text-ink/40"> {interim}</span>}”</p>
+              ) : (
+                <p className="text-ink/30">“I need a car for three days in Italy. We&apos;re going skiing, four of us…”</p>
+              )}
+            </div>
+          </div>
+        )}
+        {err && <p className="mt-3 flex items-center gap-2 rounded-xl bg-red-50 p-2.5 text-[12px] text-red-700"><CircleAlert size={14} /> {err}</p>}
+      </div>
+    </Screen>
+  );
+}
+
+// ---------------------------------------------------------------- Confirm the trip we understood (with quick edits)
+const addDaysTo = (date: string, n: number) => { const d = new Date(`${date}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+const daysBetween = (a: string, b: string) => Math.max(1, Math.round((+new Date(`${b}T12:00:00Z`) - +new Date(`${a}T12:00:00Z`)) / 864e5));
+
+export function TripConfirm({ trip: initial, transcript, onDone }: { trip: Trip; transcript: string; onDone: (t: Trip) => void }) {
+  const [t, setT] = useState(initial);
+  const [editing, setEditing] = useState(false);
+  const days = daysBetween(t.pickupDate.value, t.returnDate.value);
+  const you = { label: "You changed it", kind: "said" as const };
+  const [form, setForm] = useState({ place: t.pickupQuery.value, date: t.pickupDate.value, time: t.pickupTime.value, days, people: t.adults.value + t.children.value.length, ages: t.children.value.map((c) => c.age).join(", "), bags: t.bags.value });
+
+  function save() {
+    const ages = form.ages.split(/[ ,;]+/).map(Number).filter((n) => Number.isFinite(n) && n >= 0 && n < 18);
+    const people = Math.max(1, Math.max(form.people, ages.length + 1));
+    const ch = <K extends keyof Trip>(k: K, v: unknown, changed: boolean) => (changed ? ({ value: v, source: you } as Trip[K]) : t[k]);
+    const placeChanged = form.place !== t.pickupQuery.value;
+    setT({
+      ...t,
+      pickupQuery: ch("pickupQuery", form.place, placeChanged),
+      returnQuery: placeChanged ? { value: form.place, source: { label: "Same place as pickup", kind: "assumed" } } : t.returnQuery,
+      pickupDate: ch("pickupDate", form.date, form.date !== t.pickupDate.value),
+      pickupTime: ch("pickupTime", form.time, form.time !== t.pickupTime.value),
+      returnTime: form.time !== t.pickupTime.value ? { value: form.time, source: { label: "Same time as pickup", kind: "assumed" } } : t.returnTime,
+      returnDate: ch("returnDate", addDaysTo(form.date, form.days), form.days !== days || form.date !== t.pickupDate.value),
+      adults: ch("adults", people - ages.length, people !== t.adults.value + t.children.value.length || ages.length !== t.children.value.length),
+      children: ch("children", ages.map((age) => ({ age })), form.ages !== t.children.value.map((c) => c.age).join(", ")),
+      bags: ch("bags", form.bags, form.bags !== t.bags.value),
+    });
+    setEditing(false);
+  }
+
+  const lines = tripLines(t);
+  const assumed = lines.filter((l) => l.s?.kind === "assumed").length;
+  return (
+    <Screen footer={editing ? <Btn variant="dark" onClick={save}>Save changes</Btn> : <Btn onClick={() => onDone(t)}>Looks right</Btn>}>
+      <Header title="Here's your trip" sub={assumed ? `We filled in ${assumed} thing${assumed > 1 ? "s" : ""} you didn't mention. Check the dashed ones.` : "Everything came from what you said."} kicker="Step 1 of 3" />
+      <div className="space-y-3 px-5">
+        <p className="rounded-2xl bg-ink/5 px-3.5 py-2.5 text-[12.5px] italic leading-snug text-ink/60">“{transcript}”</p>
+        {!editing ? (
+          <Card className="py-1">
+            <div className="flex justify-end pt-2"><button onClick={() => setEditing(true)} className="flex items-center gap-1 rounded-full bg-ink/5 px-2.5 py-1 text-[11px] font-semibold text-ink/70 hover:bg-ink/10"><Pencil size={11} /> Edit</button></div>
+            <div className="divide-y divide-ink/5">
+              {lines.map((l) => (
+                <div key={l.k} className="fade-up flex items-start justify-between gap-3 py-2.5">
+                  <span className="pt-0.5 text-[12px] text-ink/45">{l.k}</span>
+                  <div className="text-right">
+                    <p className="text-[13.5px] font-semibold leading-tight">{l.v}</p>
+                    <div className="mt-1">{l.s && <SourceChip source={l.s} />}</div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </Card>
+        ) : (
+          <Card className="space-y-3 text-[13px]">
+            <Field label="Pick up at"><input value={form.place} onChange={(e) => setForm({ ...form, place: e.target.value })} className="w-full rounded-lg bg-paper px-3 py-2 outline-none focus:ring-2 focus:ring-sixt/40" /></Field>
+            <div className="grid grid-cols-2 gap-2">
+              <Field label="Date"><input type="date" value={form.date} onChange={(e) => setForm({ ...form, date: e.target.value })} className="w-full rounded-lg bg-paper px-2 py-2 outline-none" /></Field>
+              <Field label="Time"><input type="time" value={form.time} onChange={(e) => setForm({ ...form, time: e.target.value })} className="w-full rounded-lg bg-paper px-2 py-2 outline-none" /></Field>
+            </div>
+            <div className="grid grid-cols-3 gap-2">
+              <Field label="Days"><input type="number" min={1} max={30} value={form.days} onChange={(e) => setForm({ ...form, days: Math.max(1, +e.target.value) })} className="w-full rounded-lg bg-paper px-2 py-2 outline-none" /></Field>
+              <Field label="People"><input type="number" min={1} max={9} value={form.people} onChange={(e) => setForm({ ...form, people: Math.max(1, +e.target.value) })} className="w-full rounded-lg bg-paper px-2 py-2 outline-none" /></Field>
+              <Field label="Bags"><input type="number" min={0} max={10} value={form.bags} onChange={(e) => setForm({ ...form, bags: Math.max(0, +e.target.value) })} className="w-full rounded-lg bg-paper px-2 py-2 outline-none" /></Field>
+            </div>
+            <Field label="Kids' ages (for child seats)"><input value={form.ages} placeholder="e.g. 5, 9" onChange={(e) => setForm({ ...form, ages: e.target.value })} className="w-full rounded-lg bg-paper px-3 py-2 outline-none focus:ring-2 focus:ring-sixt/40" /></Field>
+          </Card>
+        )}
+      </div>
+    </Screen>
+  );
+}
+
+function Field({ label, children }: { label: string; children: React.ReactNode }) {
+  return <label className="block"><span className="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-ink/40">{label}</span>{children}</label>;
+}
+
 // ---------------------------------------------------------------- Booking (note → add-ons, real MCP)
 const ICON_FOR_CODE: Record<string, typeof Baby> = { BS: Baby, CS: Baby, BO: Baby, AD: UserPlus, NG: Navigation };
 
-export function BookingScreen({ trip, onBooked }: { trip: Trip; onBooked: (b: PreparedBooking, reservationId: string) => void }) {
+export function BookingScreen({ trip: initialTrip, transcript = "", onBooked }: { trip: Trip; transcript?: string; onBooked: (b: PreparedBooking, reservationId: string, trip: Trip) => void }) {
+  const [trip, setTrip] = useState(initialTrip);
   const [note, setNote] = useState("");
+  const [dismissed, setDismissed] = useState<{ upsell?: boolean; day?: boolean }>({});
+  const [switching, setSwitching] = useState("");
   const [state, setState] = useState<"edit" | "preparing" | "review" | "confirming" | "error">("edit");
   const [booking, setBooking] = useState<PreparedBooking | null>(null);
   const [err, setErr] = useState("");
@@ -284,13 +487,36 @@ export function BookingScreen({ trip, onBooked }: { trip: Trip; onBooked: (b: Pr
   }
   const people = trip.adults.value + trip.children.value.length;
 
-  async function prepare() {
+  // The spoken description doubles as the note: "our two kids, 5 and 9" sets up the child seats.
+  const fullNote = [transcript, note].filter(Boolean).join("\n");
+
+  async function prepare(options?: PrepareOptions, forTrip: Trip = trip) {
     setState("preparing");
-    const r = await fetch("/api/booking/prepare", { method: "POST", body: JSON.stringify({ trip, note }) });
+    setErr("");
+    const r = await fetch("/api/booking/prepare", { method: "POST", body: JSON.stringify({ trip: forTrip, note: fullNote, options }) });
     const d = await r.json();
+    setSwitching("");
     if (!r.ok) { setErr(d.error); setState("error"); return; }
     setBooking(d);
+    setTrip(forTrip);
     setState("review");
+  }
+
+  /** Upsell accepted: re-run the booking on SIXT with the better car, keeping protection and extras. */
+  function takeUpsell() {
+    if (!booking?.upsell) return;
+    setSwitching(`Switching to the ${booking.upsell.offer.title}…`);
+    setDismissed((d) => ({ ...d, upsell: true }));
+    prepare({ offerId: booking.upsell.offer.offer_id, packageId: booking.protection.id, addOns: booking.addOns });
+  }
+
+  /** Extra day accepted: same car, return one day later, re-priced by SIXT. */
+  function takeExtraDay() {
+    if (!booking?.extraDay) return;
+    setSwitching(`Adding a day, back on ${fmtDate(booking.extraDay.newReturnDate)}…`);
+    setDismissed((d) => ({ ...d, day: true }));
+    const next: Trip = { ...trip, returnDate: { value: booking.extraDay.newReturnDate, source: { label: "You added a day", kind: "said" } } };
+    prepare({ offerId: booking.offer.offer_id, packageId: booking.protection.id, addOns: booking.addOns }, next);
   }
   async function confirm() {
     if (!booking) return;
@@ -301,11 +527,11 @@ export function BookingScreen({ trip, onBooked }: { trip: Trip; onBooked: (b: Pr
     });
     const d = await r.json();
     if (!r.ok) { setErr(d.error); setState("error"); return; }
-    onBooked(booking, d.reservationId);
+    onBooked(booking, d.reservationId, trip);
   }
 
   const footer =
-    state === "edit" ? <Btn onClick={prepare}>Set up my rental</Btn>
+    state === "edit" ? <Btn onClick={() => prepare()}>Set up my rental</Btn>
     : state === "preparing" ? <Btn disabled><Loader2 size={16} className="animate-spin" /> Talking to SIXT…</Btn>
     : state === "review" ? (
       <div className="space-y-2">
@@ -328,8 +554,8 @@ export function BookingScreen({ trip, onBooked }: { trip: Trip; onBooked: (b: Pr
 
         {state === "edit" && (
           <Card className="fade-up">
-            <label htmlFor="note" className="text-[15px] font-bold">Anything we should know?</label>
-            <p className="mt-0.5 text-[12px] text-ink/50">Write it like a text message. We&apos;ll set up the extras.</p>
+            <label htmlFor="note" className="text-[15px] font-bold">{transcript ? "Anything else?" : "Anything we should know?"}</label>
+            <p className="mt-0.5 text-[12px] text-ink/50">{transcript ? "We already heard you. Add anything you forgot." : "Write it like a text message. We'll set up the extras."}</p>
             <textarea
               id="note"
               value={note}
@@ -346,7 +572,9 @@ export function BookingScreen({ trip, onBooked }: { trip: Trip; onBooked: (b: Pr
           </Card>
         )}
 
-        {state === "preparing" && <Preparing />}
+        {state === "preparing" && (switching ? (
+          <Card className="fade-up"><p className="flex items-center gap-2 text-[13px] font-medium"><Loader2 size={15} className="animate-spin text-sixt" /> {switching}</p><p className="mt-1 text-[11.5px] text-ink/50">Updating your reservation with SIXT.</p></Card>
+        ) : <Preparing />)}
 
         {state === "error" && (
           <Card className="fade-up ring-1 ring-red-200">
@@ -354,11 +582,65 @@ export function BookingScreen({ trip, onBooked }: { trip: Trip; onBooked: (b: Pr
           </Card>
         )}
 
+        {booking && state === "review" && booking.extraDay && !dismissed.day && (
+          <ExtraDayCard b={booking} onYes={takeExtraDay} onNo={() => setDismissed((d) => ({ ...d, day: true }))} />
+        )}
+        {booking && state === "review" && booking.upsell && !dismissed.upsell && (
+          <UpsellCard b={booking} onYes={takeUpsell} onNo={() => setDismissed((d) => ({ ...d, upsell: true }))} />
+        )}
         {booking && (state === "review" || state === "confirming") && (
           <Review b={booking} recommendedId={recommended?.id ?? booking.protection.id} updating={updating} error={err} onChange={applyChange} />
         )}
       </div>
     </Screen>
+  );
+}
+
+
+function ExtraDayCard({ b, onYes, onNo }: { b: PreparedBooking; onYes: () => void; onNo: () => void }) {
+  const e = b.extraDay!;
+  return (
+    <Card className="fade-up ring-1 ring-sixt/30">
+      <div className="flex gap-3">
+        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-sixt text-white"><CalendarPlus size={17} /></span>
+        <div className="min-w-0 flex-1">
+          <p className="text-[15px] font-bold leading-tight">Make it {e.days} days?</p>
+          <p className="mt-0.5 text-[12.5px] leading-snug text-ink/60">
+            {e.extraTotal <= 0 ? "The extra day is free" : <>Only <b className="text-ink">+€{e.extraTotal.toFixed(0)}</b> for a whole extra day, protection and extras included</>}. Return on {fmtDate(e.newReturnDate)}, no rush to the airport.
+          </p>
+        </div>
+      </div>
+      <div className="mt-3 flex gap-2">
+        <button onClick={onYes} className="flex-1 rounded-xl bg-sixt py-2.5 text-[13px] font-semibold text-white">Add a day</button>
+        <button onClick={onNo} className="rounded-xl px-4 py-2.5 text-[13px] text-ink/55 hover:bg-ink/5">No thanks</button>
+      </div>
+    </Card>
+  );
+}
+
+function UpsellCard({ b, onYes, onNo }: { b: PreparedBooking; onYes: () => void; onNo: () => void }) {
+  const u = b.upsell!;
+  return (
+    <Card className="fade-up overflow-hidden p-0 ring-1 ring-sixt/30">
+      <div className="flex items-center gap-1.5 bg-sixt px-4 py-1.5 text-[10.5px] font-semibold uppercase tracking-wider text-white">
+        <History size={12} /> Picked for you · based on your {u.basedOn} past rentals
+      </div>
+      <div className="p-4">
+        <div className="flex items-center gap-3">
+          <div className="min-w-0 flex-1">
+            <p className="text-[17px] font-black leading-tight">{u.offer.title}</p>
+            <p className="text-[12px] capitalize text-ink/55">{u.offer.passengers_count} seats · {u.offer.bags_count} bags · {u.offer.transmission_type}</p>
+            <p className="mt-1 flex items-center gap-1 text-[13px] font-semibold text-sixt-dark"><TrendingUp size={13} /> +€{u.extraTotal.toFixed(0)} total (+{u.pct}%)</p>
+          </div>
+          {u.offer.image && <img onError={(e) => (e.currentTarget.style.display = "none")} src={u.offer.image} alt="" className="h-14 w-24 object-contain" />}
+        </div>
+        <p className="mt-2.5 flex gap-2 rounded-xl bg-sixt/5 p-2.5 text-[12.5px] leading-snug"><Sparkles size={14} className="mt-0.5 shrink-0 text-sixt" /> {u.reason}</p>
+        <div className="mt-3 flex gap-2">
+          <button onClick={onYes} className="flex-1 rounded-xl bg-ink py-2.5 text-[13px] font-semibold text-white">Upgrade for +€{u.extraTotal.toFixed(0)}</button>
+          <button onClick={onNo} className="rounded-xl px-4 py-2.5 text-[13px] text-ink/55 hover:bg-ink/5">Keep mine</button>
+        </div>
+      </div>
+    </Card>
   );
 }
 
@@ -694,7 +976,7 @@ export function Key({ car, reservationId }: { car: LotCar; reservationId: string
         {unlocked ? (
           <div className="fade-up">
             <p className="text-[20px] font-bold">Unlocked</p>
-            <p className="mt-1 text-[13px] leading-snug text-white/60">Enjoy Rome. To return, park in any SIXT spot and walk away. We&apos;ll handle the rest.</p>
+            <p className="mt-1 text-[13px] leading-snug text-white/60">Enjoy the trip. To return, park in any SIXT spot and walk away. We&apos;ll handle the rest.</p>
           </div>
         ) : (
           <>

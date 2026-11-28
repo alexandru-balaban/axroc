@@ -1,0 +1,134 @@
+import { askJson } from "./llm";
+import { normalizeTrip } from "./ai";
+import type { Trip, Source } from "./types";
+
+// Spoken trip description → Trip. Every field says whether the customer said it or we assumed it,
+// so the UI can show "You said" vs "Assumed" and let them fix assumptions with one tap.
+
+export { EXAMPLE_TRANSCRIPT } from "./voice-example";
+
+const said = (label: string): Source => ({ label: `You said “${label}”`, kind: "said" });
+const assumed = (label: string): Source => ({ label, kind: "assumed" });
+
+const AIRPORTS: [RegExp, string][] = [
+  [/verona/i, "Verona Airport"],
+  [/venice|venezia/i, "Venice Airport"],
+  [/bologna/i, "Bologna Airport"],
+  [/malpensa|milan|milano/i, "Milan Malpensa Airport"],
+  [/rome|roma|fiumicino/i, "Rome Fiumicino Airport"],
+  [/munich|münchen/i, "Munich Airport"],
+  [/innsbruck/i, "Innsbruck Airport"],
+];
+
+const NUM: Record<string, number> = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, a: 1, an: 1 };
+const toNum = (w?: string) => (w ? (/^\d+$/.test(w) ? Number(w) : NUM[w.toLowerCase()]) : undefined);
+const WEEKDAYS = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"];
+
+const iso = (d: Date) => d.toISOString().slice(0, 10);
+const addDays = (date: string, n: number) => {
+  const d = new Date(`${date}T12:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + n);
+  return iso(d);
+};
+
+function nextWeekday(today: string, wd: number) {
+  const d = new Date(`${today}T12:00:00Z`);
+  const diff = (wd - d.getUTCDay() + 7) % 7 || 7;
+  d.setUTCDate(d.getUTCDate() + diff);
+  return iso(d);
+}
+
+/** Deterministic parser: good enough for demo phrasing, used when the LLM is unavailable. */
+export function parseSpeech(text: string, today: string): Trip {
+  const t = text.toLowerCase();
+  const n = "(\\d+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|a|an)";
+
+  // days
+  const dm = t.match(new RegExp(`${n}\\s*(?:-\\s*)?(days|day|nights|night|weeks|week)`));
+  const daysRaw = toNum(dm?.[1]) ?? 3;
+  const days = dm?.[2].startsWith("week") ? daysRaw * 7 : daysRaw;
+
+  // people: prefer explicit "N people", "we're N", "N of us"; "for N" only when it isn't the number of days
+  const peopleRes = [
+    new RegExp(`${n}\\s*(people|persons|adults|of us)`),
+    new RegExp(`(?:we(?:'re| are)|party of)\\s*${n}`),
+    new RegExp(`for\\s*${n}(?!\\s*(?:days?|nights?|weeks?))`),
+  ];
+  let pm: RegExpMatchArray | null = null;
+  for (const re of peopleRes) { pm = t.match(re); if (pm) break; }
+  const people = toNum(pm?.[1]) ?? (/family/.test(t) ? 4 : /wife|husband|partner|girlfriend|boyfriend/.test(t) ? 2 : 1);
+  const peopleLabel = pm?.[0]?.trim() ?? (/family/.test(t) ? "my family" : /wife|husband|partner|girlfriend|boyfriend/.test(t) ? (t.match(/my (wife|husband|partner|girlfriend|boyfriend)/)?.[0] ?? "the two of us") : "");
+
+  // kids' ages: "they're 5 and 9", "kids aged 3 and 7"
+  const ages: number[] = [];
+  const am = t.match(/(?:kids?|children|son|daughter|they're|they are|aged?)[^.]*?(\d{1,2})(?:\s*(?:and|,)\s*(\d{1,2}))?(?:\s*(?:and|,)\s*(\d{1,2}))?/);
+  if (am && /kid|child|son|daughter/.test(t)) for (const a of am.slice(1)) if (a && Number(a) < 18) ages.push(Number(a));
+
+  // airport
+  const ap = AIRPORTS.find(([re]) => re.test(t));
+  const ski = /ski|snowboard|dolomit|alps|slope/.test(t);
+  const airport = ap?.[1] ?? (ski ? "Verona Airport" : /italy/.test(t) ? "Milan Malpensa Airport" : "Munich Airport");
+
+  // date + time
+  const wd = WEEKDAYS.findIndex((w) => t.includes(w));
+  const date = /tomorrow/.test(t) ? addDays(today, 1) : wd >= 0 ? nextWeekday(today, wd) : nextWeekday(today, 5);
+  const tm = t.match(new RegExp(`(?:at|around|about)\\s*${n.replace("|a|an", "")}(?::(\\d{2}))?\\s*(am|pm|in the morning|in the evening)?`));
+  let hour = toNum(tm?.[1]);
+  if (hour && /pm|evening/.test(tm?.[3] ?? "") && hour < 12) hour += 12;
+  if (!hour) hour = /evening/.test(t) ? 18 : /afternoon/.test(t) ? 14 : 10;
+  const landing = /land|arriv|flight/.test(t);
+  const pickupHour = Math.min(22, landing ? hour + 1 : hour);
+  const time = `${String(pickupHour).padStart(2, "0")}:00`;
+
+  const bags = /lot of luggage|lots of luggage|heavy|big suitcases/.test(t) ? people + 1 : Math.max(2, people);
+  const hints = [
+    ski && "Mountain roads and snow: winter tyres or chains needed",
+    /ski|snowboard/.test(t) && /(our|own|bring|plus)\s*(own\s*)?skis?/.test(t) && "Bringing your own skis",
+    ages.length > 0 && `Kids aged ${ages.join(" and ")}: child seats`,
+    /lot of luggage|lots of luggage/.test(t) && "Lots of luggage",
+  ].filter(Boolean) as string[];
+
+  const dest = /dolomit/.test(t) ? "Dolomites (skiing)" : ski ? "Ski trip" : /italy/.test(t) ? "Italy" : "Your trip";
+  const kidsLabel = ages.length ? `${ages.length} kids` : "";
+  return {
+    pickupQuery: { value: airport, source: ap ? said(text.match(ap[0])![0]) : assumed(ski ? "Closest airport to the slopes" : "Assumed airport") },
+    pickupDate: { value: date, source: /tomorrow/.test(t) ? said("tomorrow") : wd >= 0 ? said(WEEKDAYS[wd]) : assumed("Assumed next Friday") },
+    pickupTime: { value: time, source: tm ? { label: landing ? `Lands ~${hour}:00 + time for bags` : `You said ${hour}:00`, kind: "said" } : assumed("Assumed morning pickup") },
+    returnQuery: { value: airport, source: assumed("Same place as pickup") },
+    returnDate: { value: addDays(date, days), source: dm ? said(`${dm[0]}`) : assumed("Assumed 3 days") },
+    returnTime: { value: time, source: assumed("Same time as pickup") },
+    adults: { value: Math.max(1, people - ages.length), source: peopleLabel ? said(peopleLabel) : assumed("Assumed just you") },
+    children: { value: ages.map((age) => ({ age })), source: ages.length ? said(`${kidsLabel}, ${ages.join(" and ")}`) : assumed("No kids mentioned") },
+    bags: { value: bags, source: /luggage/.test(t) ? said("a lot of luggage") : assumed("About one bag per person") },
+    destination: { value: dest, source: ski || /italy/.test(t) ? said(/dolomit/.test(t) ? "Dolomites" : ski ? "skiing" : "Italy") : assumed("Not mentioned") },
+    hints,
+  };
+}
+
+const SYSTEM = (today: string) => `You plan a SIXT car rental from what a customer SAID out loud (speech-to-text, may contain errors).
+Today is ${today}. Extract the trip. For every field set source.kind to "said" if the customer said it (label: You said “<short quote>”),
+or "assumed" if you inferred it (label: short reason, e.g. "Closest airport to the slopes", "Assumed next Friday").
+Rules:
+- pickupQuery/returnQuery: a SIXT airport search query like "Verona Airport". If they only name a region, pick the most practical airport for it.
+- Dates YYYY-MM-DD in the future. If they say "Friday", use the next Friday after today. returnDate = pickupDate + number of days.
+- pickupTime HH:MM: if they land at a time, add ~1h for bags. returnTime: same as pickup unless said.
+- adults + children (ages only if said; if kids are mentioned without ages, count them as adults and add a hint asking for ages).
+- bags: if not said, about one per person; more if they mention lots of luggage, skis or a stroller.
+- hints: up to 4 short facts that matter for the car (snow/chains, own skis, kids' seats, tight parking...).
+Schema: {"pickupQuery":{"value":string,"source":{"label":string,"kind":"said"|"assumed"}},"pickupDate":{...},"pickupTime":{...},"returnQuery":{...},
+"returnDate":{...},"returnTime":{...},"adults":{...number},"children":{"value":[{"age":number}],"source":{...}},"bags":{...number},"destination":{...},"hints":[string]}`;
+
+export async function tripFromSpeech(transcript: string, today = new Date().toISOString().slice(0, 10)): Promise<{ trip: Trip; ai: boolean }> {
+  const rule = parseSpeech(transcript, today);
+  const llm = await askJson<Trip>(SYSTEM(today), transcript);
+  if (llm?.pickupQuery?.value && llm.pickupDate?.value) {
+    const trip = normalizeTrip(llm, rule);
+    // keep kinds if the LLM forgot them
+    for (const k of Object.keys(trip) as (keyof Trip)[]) {
+      const f = trip[k] as { source?: Source } | string[];
+      if (!Array.isArray(f) && f?.source && !f.source.kind) f.source.kind = "assumed";
+    }
+    return { trip, ai: true };
+  }
+  return { trip: rule, ai: false };
+}

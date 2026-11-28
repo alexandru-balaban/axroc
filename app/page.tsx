@@ -1,9 +1,9 @@
 import Link from "next/link";
-import { Mail, MessageSquareText, CalendarCheck, MapPin, KeyRound, Play, MousePointerClick, FileX, Shuffle, Store, Sparkles, Bot, ShieldCheck } from "lucide-react";
+import { Mail, Mic, TrendingUp, MessageSquareText, CalendarCheck, MapPin, KeyRound, Play, MousePointerClick, FileX, Shuffle, Store, Sparkles, Bot, ShieldCheck } from "lucide-react";
 
 const STEPS = [
-  { icon: Mail, title: "Connect Google", text: "We read your flight and hotel confirmations. Where you land, when, how many people, how many bags and where you're going. Every field shows the email it came from." },
-  { icon: MessageSquareText, title: "Add a note, not a form", text: "“We have a 3-year-old, my wife drives too.” The AI turns it into a baby seat and an additional driver, and picks one protection package with a reason." },
+  { icon: Mic, title: "Tell us your trip", text: "“Three days in Italy, skiing, four of us, kids are 5 and 9.” One sentence out loud. The AI fills in airport, dates, people, bags and child seats, and marks what it assumed." },
+  { icon: TrendingUp, title: "Offers that fit you", text: "Based on your past SIXT rentals, one upgrade 10–15% up, and “make it 4 days for +€X”. Real SIXT prices, one tap, no list." },
   { icon: CalendarCheck, title: "24h check-in", text: "Like choosing a plane seat: see the cars expected on the lot and pin your favourite." },
   { icon: MapPin, title: "Pick the car you see", text: "On the lot you see the real cars in their real spots, filtered to what fits your group. No “or similar” surprise at the counter." },
   { icon: KeyRound, title: "Key in your wallet", text: "Tap “Take this car”. The key lands in your phone wallet. Walk up, it unlocks. No counter, no paperwork." },
@@ -16,7 +16,7 @@ const PAINS = [
 ];
 
 const IDEAS = [
-  { icon: Mail, title: "Your trip already exists", text: "The information a booking form asks for is already in your inbox. We collect it instead of asking for it again." },
+  { icon: Mic, title: "Talk, don't fill in forms", text: "One spoken sentence replaces five screens. The AI fills the rest from what you said, or from your travel emails if you prefer." },
   { icon: MapPin, title: "Rent the car, not the category", text: "Booking reserves a size that fits your group. You choose the exact car when you can actually see it." },
   { icon: KeyRound, title: "Zero-step handover", text: "Identity, contract and payment happen before you arrive. Picking the car is the checkout." },
   { icon: Bot, title: "AI-native, not a chatbot", text: "An agent runs SIXT's full 10-step booking over the SIXT MCP server. The customer only says yes." },
@@ -47,11 +47,11 @@ export default function Landing() {
               <span className="text-sm text-white/50">hackaTUM 2026 · Burn the funnel</span>
             </div>
             <h1 className="mt-8 text-5xl font-black uppercase leading-[0.95] tracking-tight sm:text-6xl">
-              Your trip is already in your inbox.
+              Just say where you&apos;re going.
               <span className="block text-sixt">Rent the car you see.</span>
             </h1>
             <p className="mt-6 max-w-lg text-lg text-white/70">
-              No forms, no “or similar”, no counter. We read your travel emails, book the right size, and on the lot you pick your exact car. The key is already in your phone.
+              No forms, no “or similar”, no counter. Describe your trip in one sentence, we book the right size, and on the lot you pick your exact car. The key is already in your phone.
             </p>
             <div className="mt-8"><Buttons dark /></div>
             <p className="mt-4 text-sm text-white/40">The phone is live. Try it right here.</p>
@@ -132,9 +132,9 @@ export default function Landing() {
             </p>
           </div>
           <div className="grid gap-3 text-sm">
-            <div className="flex gap-3 rounded-xl bg-paper p-4"><Sparkles size={18} className="shrink-0 text-sixt" /><p><b>AI:</b> inbox → trip, note → extras, one protection pick with a reason, why each car fits your group.</p></div>
+            <div className="flex gap-3 rounded-xl bg-paper p-4"><Sparkles size={18} className="shrink-0 text-sixt" /><p><b>AI:</b> speech → trip, upgrade picked from your past rentals, extra-day offer, extras and one protection pick with a reason, why each car fits your group.</p></div>
             <div className="flex gap-3 rounded-xl bg-paper p-4"><Bot size={18} className="shrink-0 text-sixt" /><p><b>Agent:</b> location → offers → booking → mileage → protection → extras → driver → summary → confirm.</p></div>
-            <div className="flex gap-3 rounded-xl bg-paper p-4"><ShieldCheck size={18} className="shrink-0 text-sixt" /><p><b>Mocked for the demo:</b> Gmail inbox, live lot data, SIXT ID and the phone key.</p></div>
+            <div className="flex gap-3 rounded-xl bg-paper p-4"><ShieldCheck size={18} className="shrink-0 text-sixt" /><p><b>Mocked for the demo:</b> rental history, Gmail inbox, live lot data, SIXT ID and the phone key.</p></div>
           </div>
         </div>
       </section>

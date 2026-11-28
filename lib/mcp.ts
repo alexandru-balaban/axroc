@@ -50,20 +50,45 @@ async function liveTool(name: string, args: Record<string, unknown>) {
 }
 
 // ---------- Mock mode: shapes recorded from the real stage server ----------
+const mockTotals: Record<string, Record<string, number>> = {}; // per search (matrix id) -> offer -> total
+let mockBookingTotal: Record<string, number> = {};
+const mockSearchDates: Record<string, { pu: string; ret: string }> = {};
+let mockDates = { pu: "2026-12-11 11:00:00", ret: "2026-12-15 17:30:00", loc: "Venice Airport" };
 const mockState: Record<string, { offerId: string; addons: { charge_code: string; quantity: number }[]; pkg: string; driver?: any }> = {};
 
 async function mockTool(name: string, args: any): Promise<any> {
   await new Promise((r) => setTimeout(r, 150));
   switch (name) {
     case "SuggestLocations":
-      return { next_step: "SelectLocation", suggestions: [{ location: { location_id: "BRANCH:44694", title: "Rome Fiumicino Airport", type: "airport", is_sixt_branch: true } }] };
+      return { next_step: "SelectLocation", suggestions: [{ location: { location_id: `BRANCH:mock-${encodeURIComponent(args.query)}`, title: args.query, type: "airport", is_sixt_branch: true } }] };
     case "SelectLocation":
-      return { location_selection_id: `sel-${args.location_id}`, title: "Rome Fiumicino Airport", formatted_address: "Via dell'Aeroporto di Fiumicino, 00054 Fiumicino RM, IT", next_step: "GetOffers" };
-    case "GetOffers":
-      return { ...offersFx, offers: offersFx.offers.filter((o) => !args.min_passengers_count || o.passengers_count >= args.min_passengers_count) };
+      mockDates.loc = decodeURIComponent(String(args.location_id).replace("BRANCH:mock-", ""));
+      return { location_selection_id: `sel-${args.location_id}`, title: mockDates.loc, next_step: "GetOffers" };
+    case "GetOffers": {
+      // Price by rental length like the real API: per-day rate x days, a little cheaper per day for longer rentals
+      const a = new Date(`${args.pickup_date}T${args.pickup_time ?? "10:00"}`), b = new Date(`${args.return_date}T${args.return_time ?? "10:00"}`);
+      const days = Math.max(1, Math.ceil((+b - +a) / 864e5 - 0.05));
+      const f = days >= 4 ? 0.94 : 1;
+      const matrix = `mock-${args.return_date}`;
+      mockTotals[matrix] ??= {};
+      mockSearchDates[`mock-${args.return_date}`] = { pu: `${args.pickup_date} ${args.pickup_time ?? "10:00"}:00`, ret: `${args.return_date} ${args.return_time ?? "10:00"}:00` };
+      const all = offersFx.offers
+        .filter((o) => !args.min_passengers_count || o.passengers_count >= args.min_passengers_count)
+        .map((o) => {
+          const perDay = Math.round(o.price_per_day.display_amount.value * f * 100) / 100;
+          const total = Math.round(perDay * days * 100) / 100;
+          mockTotals[matrix][o.offer_id] = total;
+          return { ...o, price_total: { display_amount: { currency_code: "EUR", value: total } }, price_per_day: { display_amount: { currency_code: "EUR", value: perDay } } };
+        })
+        .sort((x, y) => x.price_total.display_amount.value - y.price_total.display_amount.value);
+      const page = args.page ?? 1;
+      return { offers: all.slice((page - 1) * 8, page * 8).map((o) => ({ ...o, offer_matrix_id: matrix })), offer_matrix_id: matrix, total_offers: all.length, has_more: all.length > page * 8, next_step: "CreateBooking" };
+    }
     case "CreateBooking": {
       const id = `mock-${Math.random().toString(36).slice(2, 10)}`;
       mockState[id] = { offerId: args.offer_id, addons: [], pkg: "999999" };
+      mockBookingTotal[id] = mockTotals[args.offer_matrix_id]?.[args.offer_id] ?? 0;
+      if (mockSearchDates[args.offer_matrix_id]) mockDates = { ...mockDates, ...mockSearchDates[args.offer_matrix_id] };
       const o = offersFx.offers.find((x) => x.offer_id === args.offer_id)!;
       return { booking_id: id, vehicle: { title: o.title, sub_title: o.subtitle, group_type: o.group_type }, total_price: `${o.price_total.display_amount.value} EUR`, currency: "EUR" };
     }
@@ -87,7 +112,7 @@ async function mockTool(name: string, args: any): Promise<any> {
     case "GetBookingSummary": {
       const s = mockState[args.booking_id];
       const o = offersFx.offers.find((x) => x.offer_id === s.offerId)!;
-      const days = 5;
+      const days = Math.max(1, Math.round((mockBookingTotal[args.booking_id] || o.price_total.display_amount.value) / o.price_per_day.display_amount.value));
       const extra = s.addons.reduce((sum, a) => {
         const ad = addonsFx.find((x) => x.charge_code === a.charge_code);
         const p = parseFloat(ad?.price_label ?? "0");
@@ -96,9 +121,9 @@ async function mockTool(name: string, args: any): Promise<any> {
       return {
         booking_id: args.booking_id,
         vehicle: { title: o.title, sub_title: o.subtitle, image: o.vehicle_images_v2[0].images[0].medium_url },
-        pickup_at: "2026-12-11 11:00:00", return_at: "2026-12-15 17:30:00",
-        pickup_location: "Rome Fiumicino Airport", return_location: "Rome Fiumicino Airport",
-        add_ons: s.addons, total_price: `${(o.price_total.display_amount.value + extra).toFixed(2)} EUR`, currency: "EUR",
+        pickup_at: mockDates.pu, return_at: mockDates.ret,
+        pickup_location: mockDates.loc, return_location: mockDates.loc,
+        add_ons: s.addons, total_price: `${((mockBookingTotal[args.booking_id] || o.price_total.display_amount.value) + extra).toFixed(2)} EUR`, currency: "EUR",
         payment_plan: "pay on pickup", missing_driver_fields: s.driver ? [] : ["first_name"],
         terms: [
           { consent_id: "TEXT_MESSAGE_V2", text: "Yes, I want to receive automated WhatsApp messages about my rental.", required: false, type: "text_message_v2", confirmation: "optional" },

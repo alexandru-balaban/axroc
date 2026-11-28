@@ -1,4 +1,4 @@
-export type Source = { label: string; emailId?: string };
+export type Source = { label: string; emailId?: string; kind?: "email" | "said" | "assumed" };
 
 export type Field<T> = { value: T; source: Source };
 
@@ -66,6 +66,9 @@ export type PreparedBooking = {
   protection: { id: string; name: string; reason: string };
   packages: ProtectionOption[];
   available: AddOn[];
+  days: number;
+  upsell?: Upsell;
+  extraDay?: ExtraDay;
   summary: {
     total_price: string;
     pickup_at: string;
@@ -99,3 +102,7 @@ export type LotCar = {
 export type Body = "compact" | "sedan" | "wagon" | "suv" | "van";
 
 export type ProtectionOption = { id: string; name: string; price_label: string; deductible_text?: string; features?: string[]; stars?: number };
+
+export type Upsell = { offer: Offer; extraTotal: number; pct: number; reason: string; basedOn: number };
+export type ExtraDay = { days: number; newReturnDate: string; extraTotal: number };
+export type PrepareOptions = { offerId?: string; packageId?: string; addOns?: AddOnChoice[] };

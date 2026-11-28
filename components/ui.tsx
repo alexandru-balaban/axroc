@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, type ReactNode } from "react";
-import { Mail, Signal, Wifi, BatteryFull } from "lucide-react";
+import { Mail, Mic, Sparkles, Signal, Wifi, BatteryFull } from "lucide-react";
 import type { Source } from "@/lib/types";
 
 export function Phone({ children, dark, onSkip, skipLabel }: { children: ReactNode; dark?: boolean; onSkip?: () => void; skipLabel?: string }) {
@@ -69,9 +69,16 @@ export function Btn({ children, onClick, variant = "primary", disabled }: { chil
 }
 
 export function SourceChip({ source }: { source: Source }) {
+  if (source.kind === "assumed")
+    return (
+      <span className="inline-flex items-center gap-1 rounded-full border border-dashed border-ink/25 px-2 py-0.5 text-[10.5px] font-medium text-ink/55">
+        <Sparkles size={10} /> {source.label}
+      </span>
+    );
+  const Icon = source.kind === "said" ? Mic : Mail;
   return (
     <span className="inline-flex items-center gap-1 rounded-full bg-sixt/10 px-2 py-0.5 text-[10.5px] font-medium text-sixt-dark">
-      <Mail size={10} /> {source.label}
+      <Icon size={10} /> {source.label}
     </span>
   );
 }

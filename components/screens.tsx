@@ -570,6 +570,7 @@ export function BookingScreen({ trip: initialTrip, transcript = "", onBooked }: 
   const [picked, setPicked] = useState({ upsell: false, day: false });
   const [applied, setApplied] = useState({ upsell: false, day: false });
   const [showPrice, setShowPrice] = useState(false);
+  const [appliedNote, setAppliedNote] = useState("");
   // Book unlocks only once the customer has scrolled through the whole review (car, offers, protection, extras)
   const [seenAll, setSeenAll] = useState(false);
   const onReachEnd = useCallback((atEnd: boolean) => { if (atEnd) setSeenAll(true); }, []);
@@ -609,18 +610,24 @@ export function BookingScreen({ trip: initialTrip, transcript = "", onBooked }: 
   // The spoken description doubles as the note: "our two kids, 5 and 9" sets up the child seats.
   const fullNote = [transcript, note].filter(Boolean).join("\n");
 
-  async function prepare(options?: PrepareOptions, forTrip: Trip = trip): Promise<boolean> {
-    setState("preparing");
+  async function prepare(options?: PrepareOptions, forTrip: Trip = trip, inline = false): Promise<boolean> {
+    // inline: re-book in place (offers applied) — the review stays on screen, no new page, no re-scroll
+    if (inline) setUpdating(true); else setState("preparing");
     setErr("");
     const r = await fetch("/api/booking/prepare", { method: "POST", body: JSON.stringify({ trip: forTrip, note: fullNote, options }) });
     const d = await r.json();
     setSwitching("");
-    if (!r.ok) { setErr(d.error); setState("error"); return false; }
+    if (inline) setUpdating(false);
+    if (!r.ok) {
+      setErr(d.error);
+      if (!inline) setState("error");
+      return false;
+    }
     if (!options) setOffers0({ baseOfferId: d.offer.offer_id, baseTrip: forTrip, upsell: d.upsell, extraDay: d.extraDay });
-    setBooking(d);
+    // keep the trace growing across updates so "What the agent did" tells the whole story
+    setBooking(inline && booking ? { ...d, trace: [...booking.trace, ...d.trace] } : d);
     setTrip(forTrip);
-    setSeenAll(false);
-    setState("review");
+    if (!inline) { setSeenAll(false); setState("review"); }
     return true;
   }
 
@@ -639,8 +646,11 @@ export function BookingScreen({ trip: initialTrip, transcript = "", onBooked }: 
       : "Going back to your original choice…",
     );
     const nextTrip: Trip = day ? { ...offers0.baseTrip, returnDate: { value: day.newReturnDate, source: { label: "You added a day", kind: "said" } } } : offers0.baseTrip;
-    const ok = await prepare({ offerId: car ? car.offer_id : offers0.baseOfferId, packageId: booking.protection.id, addOns: booking.addOns }, nextTrip);
-    if (ok) setApplied(picked);
+    const ok = await prepare({ offerId: car ? car.offer_id : offers0.baseOfferId, packageId: booking.protection.id, addOns: booking.addOns }, nextTrip, true);
+    if (ok) {
+      setApplied(picked);
+      setAppliedNote(car && day ? `${car.title} and an extra day added` : car ? `Switched to the ${car.title}` : day ? `Extra day added, back on ${fmtDate(day.newReturnDate)}` : "Back to your original choice");
+    }
   }
 
   async function confirm() {
@@ -660,12 +670,15 @@ export function BookingScreen({ trip: initialTrip, transcript = "", onBooked }: 
     : state === "preparing" ? <Btn disabled><Loader2 size={16} className="animate-spin" /> Talking to SIXT…</Btn>
     : state === "review" && pending ? (
       <div className="space-y-2">
-        <Btn onClick={applyPicks}>Update my rental · {changes} change{changes > 1 ? "s" : ""}</Btn>
+        <Btn onClick={applyPicks} disabled={updating}>
+          {updating ? <><Loader2 size={16} className="animate-spin" /> Updating with SIXT…</> : <>Update my rental · {changes} change{changes > 1 ? "s" : ""}</>}
+        </Btn>
         <p className="text-center text-[12px] leading-snug text-ink-3">We&apos;ll re-check the price with SIXT before you book.</p>
       </div>
     )
     : state === "review" ? (
       <div className="space-y-2">
+        {appliedNote && <p className="fade-up flex items-center justify-center gap-1.5 text-[13px] font-medium text-emerald-700"><Check size={14} strokeWidth={2.5} /> {appliedNote} · price updated</p>}
         <Btn onClick={confirm} disabled={updating || !seenAll}>
           {updating ? <><Loader2 size={16} className="animate-spin" /> Updating price…</> : seenAll ? <span className="tabular">Book · {booking!.summary.total_price}</span> : <><ChevronDown size={16} /> Scroll to review before booking</>}
         </Btn>

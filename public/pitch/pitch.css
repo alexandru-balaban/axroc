@@ -1,0 +1,80 @@
+/* SIXT pitch · per-slide layout on the fixed 1920 × 1080 canvas. */
+
+/* viewport host (same as the CT Bed Dock deck): dvh, safe areas, no double-tap zoom */
+html { overflow: hidden; height: 100%; }
+html, body.pitch-deck { touch-action: pan-y pinch-zoom; -webkit-tap-highlight-color: transparent; overscroll-behavior: none; }
+body.pitch-deck { width: 100%; height: 100vh; height: 100dvh; overflow: hidden;
+  padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px); }
+.pitch-deck .deck { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+
+/* 1 · cover */
+.pitch-deck .cover-col { left: 128px; top: 190px; width: 920px; gap: 34px; }
+.pitch-deck .cover-col .lead { color: #E6E6E6; max-width: 800px; }
+
+/* 2 · funnel: caption right, clutter left */
+.pitch-deck .funnel-col { left: 1130px; top: 150px; width: 700px; gap: 34px; }
+.pitch-deck .facts { display: flex; flex-direction: column; gap: 0; margin-top: 10px; border-top: 1px solid #2A2A2A; }
+.pitch-deck .facts p { display: grid; grid-template-columns: 96px 1fr; align-items: baseline; gap: 22px; padding: 20px 0; border-bottom: 1px solid #2A2A2A; }
+.pitch-deck .facts b { font: 700 60px/1 var(--font-display); color: #FF5F00; letter-spacing: -1px; }
+.pitch-deck .facts span { font-size: 30px; line-height: 1.3; color: #E6E6E6; }
+
+/* 3 · inbox: trip card on the left */
+.pitch-deck .inbox-col { left: 128px; top: 96px; width: 860px; gap: 28px; }
+.pitch-deck .inbox-col .title { font-size: 84px; }
+.pitch-deck .tripcard { padding: 26px 36px 14px; margin-top: 6px; }
+.sixt-deck .slide .tc-head { display: flex; justify-content: space-between; align-items: center;
+  font: 600 24px/1.2 var(--font-display); letter-spacing: 3px; text-transform: uppercase; color: #B5B5B5;
+  padding-bottom: 18px; border-bottom: 1px solid #2A2A2A; }
+.pitch-deck .tc-head .pill { letter-spacing: .3px; text-transform: none; font-size: 22px; padding: 8px 14px; }
+.pitch-deck .tc-row { display: grid; grid-template-columns: 200px 1fr; gap: 20px; padding: 16px 0; border-bottom: 1px solid #1E1E1E; align-items: baseline; }
+.pitch-deck .tc-row:last-child { border-bottom: 0; }
+.sixt-deck .slide .tc-k { font: 600 24px/1.3 var(--font-display); letter-spacing: 2px; text-transform: uppercase; color: #FF5F00; }
+.sixt-deck .slide .tc-v { font: 600 36px/1.2 var(--font-display); color: #fff; letter-spacing: -.3px; }
+.pitch-deck .tc-v span { display: block; margin-top: 4px; font: 400 23px/1.3 var(--font-sans); color: #8F8F8F; letter-spacing: 0; }
+.pitch-deck .tc-v span::before { content: "↳ "; color: #FF5F00; }
+
+/* 4 · upsell: car left, offers right */
+.pitch-deck .upsell-col { left: 1110px; top: 84px; width: 720px; gap: 24px; }
+.pitch-deck .upsell-col .title { font-size: 84px; }
+.pitch-deck .offers { position: absolute; left: 1110px; top: 384px; width: 714px; display: flex; flex-direction: column; gap: 14px; }
+.pitch-deck .offer { display: grid; grid-template-columns: 1fr auto; grid-template-rows: auto auto; column-gap: 20px; row-gap: 4px;
+  padding: 18px 28px 20px; border-radius: 18px; border-left: 4px solid #FF5F00; }
+.sixt-deck .slide .o-name { font: 600 36px/1.15 var(--font-display); color: #fff; letter-spacing: -.3px; }
+.sixt-deck .slide .o-price { font: 700 30px/1.2 var(--font-display); color: #FF5F00; align-self: center; text-align: right; }
+.sixt-deck .slide .o-why { grid-column: 1 / -1; font-size: 25px; line-height: 1.3; color: #B5B5B5; }
+.sixt-deck .slide .leftout { margin-top: 8px; font-size: 24px; line-height: 1.4; color: #8F8F8F; }
+.pitch-deck .leftout b { color: #fff; font-weight: 600; }
+
+/* 5 · how it works: title top, four steps bottom */
+.pitch-deck .how-col { left: 128px; top: 84px; width: 1700px; gap: 18px; }
+.pitch-deck .how-col .title { font-size: 76px; }
+.pitch-deck .pipe { position: absolute; left: 96px; right: 96px; top: 700px; margin: 0; padding: 0; list-style: none;
+  display: grid; grid-template-columns: repeat(4, 1fr); gap: 26px; }
+.pitch-deck .step { padding: 24px 30px 26px; display: flex; flex-direction: column; gap: 8px; border-radius: 20px; border-top: 4px solid #FF5F00; }
+.sixt-deck .slide .s-n { font: 600 23px/1.2 var(--font-display); letter-spacing: 3px; text-transform: uppercase; color: #FF5F00; }
+.sixt-deck .slide .s-t { font: 600 36px/1.15 var(--font-display); color: #fff; letter-spacing: -.3px; }
+.sixt-deck .slide .s-d { font-size: 24px; line-height: 1.35; color: #B5B5B5; }
+.sixt-deck .slide .mocked { position: absolute; left: 96px; top: 950px; }
+
+/* 6 · why: title upper left, two cards on the dark band */
+.pitch-deck .why-col { left: 128px; top: 96px; width: 1100px; }
+.pitch-deck .why-col .title { font-size: 80px; }
+.pitch-deck .benefits { position: absolute; left: 96px; right: 96px; top: 640px; display: grid; grid-template-columns: 1fr 1fr; gap: 32px; }
+.pitch-deck .benefit { padding: 30px 42px 34px; display: flex; flex-direction: column; gap: 14px; border-radius: 22px; }
+.pitch-deck .benefit h3 { margin: 0; font: 700 38px/1.15 var(--font-display); text-transform: uppercase; letter-spacing: .5px; color: #fff; }
+.pitch-deck .benefit-sixt h3 { color: #FF5F00; }
+.sixt-deck .slide .benefit p { font-size: 31px; line-height: 1.38; color: #E6E6E6; }
+.sixt-deck .slide .hyp { position: absolute; left: 96px; top: 950px; }
+
+/* 7 · close */
+.pitch-deck .close-col { left: 128px; top: 150px; width: 900px; gap: 34px; }
+.pitch-deck .close-col .title { font-size: 104px; }
+.pitch-deck .close-col .lead { font-weight: 600; }
+.pitch-deck .closing { border-top: 1px solid #2A2A2A; padding-top: 30px; font: 600 40px/1.3 var(--font-display); color: #fff; }
+
+/* 8 · questions */
+.pitch-deck .qa-col { left: 128px; top: 290px; width: 900px; gap: 30px; }
+
+/* touch devices: no backdrop blur over the live WebGL canvas */
+@media (pointer: coarse) { .glass { -webkit-backdrop-filter: none; backdrop-filter: none; background: rgba(12,12,12,.92); } }
+@media print { html { overflow: visible; height: auto; } body.pitch-deck { height: auto; overflow: visible; padding: 0; } }

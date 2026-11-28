@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="en" data-themes="sixt">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,minimum-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<title>Book the trip, not the form · SIXT challenge · hackaTUM 2026</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="assets/fonts.css">
+<link rel="stylesheet" href="assets/base.css">
+<link rel="stylesheet" id="theme-link" href="assets/themes/sixt.css">
+<link rel="stylesheet" href="stage.css">
+<link rel="stylesheet" href="pitch.css">
+</head>
+<body class="sixt-deck pitch-deck">
+<div class="deck">
+  <canvas id="stage3d" aria-label="Line-drawn 3D car in a parking bay, animated per slide"></canvas>
+  <div class="vignette"></div>
+  <div class="anchors" aria-hidden="true">
+    <p id="lab-roof" class="tlabel">Roof box · ski trip</p>
+    <p id="lab-seat" class="tlabel">Child seat · age 3</p>
+    <p id="lab-awd" class="tlabel below">4×4 · snow on the route</p>
+    <p id="lab-t0" class="tlabel neutral">Compact · 2 bags</p>
+    <p id="lab-t1" class="tlabel">Fits skis + child seat</p>
+    <p id="lab-t2" class="tlabel neutral">Premium · +€22/day</p>
+    <p id="lab-tag" class="ttag">Booked <span class="pill pill-o">Key in wallet</span></p>
+  </div>
+
+  <!-- 1 · cover -->
+  <section class="slide s-cover" data-title="Book the trip">
+    <div class="scrim scrim-left"></div>
+    <div class="col cover-col">
+      <p class="eyebrow cap" style="--i:0">hackaTUM 2026 · SIXT challenge</p>
+      <h1 class="hero cap" style="--i:1">Book the trip.<br><span class="orange">Not the form.</span></h1>
+      <p class="lead cap" style="--i:2">Your inbox fills in the rental.<br>AI offers only what your trip needs.</p>
+      <p class="body cap" style="--i:3">Working demo on the SIXT MCP</p>
+    </div>
+    <aside class="notes"><p>1. Opening · 0:00–0:15</p><p>“Who here has rented a car and clicked through five screens of things you didn't need?</p><p>We burned the funnel. You don't fill in a rental anymore. You book the trip, and SIXT works out the rest.”</p></aside>
+  </section>
+
+  <!-- 2 · today's funnel -->
+  <section class="slide s-funnel" data-title="Today's funnel">
+    <div class="scrim scrim-right"></div>
+    <div class="col funnel-col">
+      <p class="eyebrow cap" style="--i:0">Today on sixt.com</p>
+      <h2 class="title cap" style="--i:1">5 screens.<br>20 fields.<br><span class="orange">40+ decisions.</span></h2>
+      <div class="facts cap" style="--i:2">
+        <p><b>17</b><span>add-ons, the same for every customer</span></p>
+        <p><b>1</b><span>forced protection choice, nothing preselected</span></p>
+        <p><b>0</b><span>questions about the actual trip</span></p>
+      </div>
+    </div>
+    <aside class="notes"><p>2. The problem · 0:15–0:40</p><p>“We walked through sixt.com yesterday. Five screens, about twenty form fields, more than forty decisions before a booking exists.</p><p>Seventeen add-ons, the same wall for everyone. A protection step you can't skip. And not one question about the trip itself: who's coming, how much luggage, where you're going.</p><p>So the customer translates their own trip into SIXT's categories. That's the job we want to take away.”</p></aside>
+  </section>
+
+  <!-- 3 · easy booking -->
+  <section class="slide s-inbox" data-title="Easy booking">
+    <div class="scrim scrim-left"></div>
+    <div class="col inbox-col">
+      <p class="eyebrow cap" style="--i:0">1 · Easy booking</p>
+      <h2 class="title cap" style="--i:1">Your inbox<br><span class="orange">already knows.</span></h2>
+      <div class="tripcard glass cap" style="--i:2">
+        <p class="tc-head">Your trip, filled in <span class="pill pill-line">from 3 emails</span></p>
+        <div class="tc-row"><p class="tc-k">Pick-up</p><p class="tc-v">Munich Airport · Fri 10:40<span>Lufthansa flight confirmation</span></p></div>
+        <div class="tc-row"><p class="tc-k">Return</p><p class="tc-v">Sun 18:00 · same branch<span>Return flight</span></p></div>
+        <div class="tc-row"><p class="tc-k">Travellers</p><p class="tc-v">2 adults · 1 child, age 3<span>Hotel booking</span></p></div>
+        <div class="tc-row"><p class="tc-k">Going to</p><p class="tc-v">Garmisch-Partenkirchen<span>Hotel booking</span></p></div>
+      </div>
+      <p class="small cap" style="--i:3">Every field shows its source and stays editable.</p>
+    </div>
+    <aside class="notes"><p>3. Easy booking · 0:40–1:10</p><p>“Everything SIXT asks for is already in your inbox. Connect your Google account, and our AI reads the flight and hotel confirmations.</p><p>Arrival airport and time, return flight, who's travelling, where you're staying. Every field shows the email it came from, and you can change any of it.</p><p>No form. One trip card.”</p><p>[Demo uses sample emails; read-only Gmail is the stretch goal.]</p></aside>
+  </section>
+
+  <!-- 4 · AI upselling -->
+  <section class="slide s-upsell" data-title="AI upselling">
+    <div class="scrim scrim-right"></div>
+    <div class="col upsell-col">
+      <p class="eyebrow cap" style="--i:0">2 · AI upselling, calculated per trip</p>
+      <h2 class="title cap" style="--i:1">Only what<br>your trip <span class="orange">needs.</span></h2>
+    </div>
+    <div class="offers">
+      <div class="offer glass cap" style="--i:2"><p class="o-name">Roof box</p><p class="o-price">+€14/day</p><p class="o-why">Skis + child seat won't fit in the boot</p></div>
+      <div class="offer glass cap" style="--i:3"><p class="o-name">Child seat, age 3</p><p class="o-price">+€13/day</p><p class="o-why">Hotel booking lists one child</p></div>
+      <div class="offer glass cap" style="--i:4"><p class="o-name">4×4 upgrade</p><p class="o-price">+€9/day</p><p class="o-why">Snow forecast for the drive to Garmisch</p></div>
+      <div class="offer glass cap" style="--i:5"><p class="o-name">Smart protection</p><p class="o-price">Recommended</p><p class="o-why">Mountain roads, no card cover found</p></div>
+      <p class="leftout cap" style="--i:6"><b>Left out:</b> unlimited km (180 km trip) · GPS (CarPlay) · cross-border (no Austria)</p>
+    </div>
+    <aside class="notes"><p>4. AI upselling · 1:10–1:45</p><p>“Then the second half: upselling that actually fits.</p><p>Our AI checks every SIXT add-on and protection package against this trip. Skis and a child seat? Roof box. A three-year-old? The right seat, already sized. Snow forecast on the way to Garmisch? A 4×4 for nine euros a day.</p><p>And it tells you what it left out, and why. Unlimited kilometres for a 180-kilometre trip? No.</p><p>Each offer has one reason and one tap. Prices are SIXT's prices; the AI picks what to offer and when, not what you pay.”</p><p>[Prices on this slide are examples.]</p></aside>
+  </section>
+
+  <!-- 5 · how it works -->
+  <section class="slide s-how" data-title="How it works">
+    <div class="scrim scrim-top"></div>
+    <div class="scrim scrim-bottom"></div>
+    <div class="col how-col">
+      <p class="eyebrow cap" style="--i:0">How it works · live on the SIXT MCP</p>
+      <h2 class="title cap" style="--i:1">One brain. <span class="orange">Real bookings.</span></h2>
+    </div>
+    <ol class="pipe">
+      <li class="step glass cap" style="--i:2"><p class="s-n">01 · Read</p><p class="s-t">Emails → trip facts</p><p class="s-d">LLM extraction, every field with its source</p></li>
+      <li class="step glass cap" style="--i:3"><p class="s-n">02 · Match</p><p class="s-t">Cars that fit</p><p class="s-d">GetOffers by seats, bags and gearbox</p></li>
+      <li class="step glass cap" style="--i:4"><p class="s-n">03 · Score</p><p class="s-t">Every extra vs. the trip</p><p class="s-d">Add-ons and protection ranked, with reasons</p></li>
+      <li class="step glass cap" style="--i:5"><p class="s-n">04 · Book</p><p class="s-t">One tap, your yes</p><p class="s-d">ConfirmBooking → real stage reservation</p></li>
+    </ol>
+    <p class="mocked small cap" style="--i:6">Mocked for the demo: Gmail inbox, payment, digital key.</p>
+    <aside class="notes"><p>5. How it works · 1:45–2:15</p><p>“This runs on the real SIXT MCP.</p><p>One: an LLM turns the emails into trip facts. Two: we call GetOffers filtered by seats, bags and gearbox, so only cars that fit come back. Three: the model scores every add-on and protection against the trip and writes the reason. Four: one tap, and after your explicit yes we call ConfirmBooking. You get a real reservation number on the stage system.</p><p>The inbox, payment and the digital key are mocked; the booking isn't.”</p></aside>
+  </section>
+
+  <!-- 6 · why it matters -->
+  <section class="slide s-why" data-title="Why it matters">
+    <div class="scrim scrim-left"></div>
+    <div class="scrim scrim-bottom"></div>
+    <div class="col why-col">
+      <p class="eyebrow cap" style="--i:0">Why it matters</p>
+      <h2 class="title cap" style="--i:1">Easier for travellers.<br><span class="orange">Better for SIXT.</span></h2>
+    </div>
+    <div class="benefits">
+      <div class="glass benefit cap" style="--i:2"><h3>For the traveller</h3><p>One trip card instead of 40 decisions. Every extra comes with a reason, and nothing is pushed.</p></div>
+      <div class="glass benefit benefit-sixt cap" style="--i:3"><h3>For SIXT</h3><p>Upsells people actually want, at the moment they need them. More extras per booking, fewer arguments at the counter.</p></div>
+    </div>
+    <p class="hyp small cap" style="--i:4">Our hypothesis. Next step: A/B test attach rate against today's add-on page.</p>
+    <aside class="notes"><p>6. Why it matters · 2:15–2:40</p><p>“For the traveller: one card instead of forty decisions, and every extra is explained.</p><p>For SIXT: the upsell stops being a wall people click past. Offering the roof box to the family going skiing, and not to everyone, should sell more of it. That's our hypothesis, and it's easy to A/B test against today's add-on page.”</p></aside>
+  </section>
+
+  <!-- 7 · close -->
+  <section class="slide s-close" data-title="Close">
+    <div class="scrim scrim-left"></div>
+    <div class="col close-col">
+      <p class="eyebrow cap" style="--i:0">Try it now</p>
+      <h2 class="title cap" style="--i:1">Don't fill in<br>a rental.<br><span class="orange">Just go.</span></h2>
+      <p class="lead cap" style="--i:2">axroc.vercel.app</p>
+      <p class="closing cap" style="--i:3">Book the trip. <span class="orange">Not the form.</span></p>
+    </div>
+    <aside class="notes"><p>7. Close · 2:40–3:00</p><p>“No form, no funnel, no upsell wall. Your trip books the car, and SIXT offers what you'll actually use.</p><p>The demo is live, so try it yourself.</p><p>Book the trip. Not the form.”</p><p>[Pause. Hold the slide.]</p></aside>
+  </section>
+
+  <!-- 8 · questions -->
+  <section class="slide s-qa" data-title="Questions">
+    <div class="scrim scrim-left"></div>
+    <div class="col qa-col">
+      <p class="eyebrow cap" style="--i:0">hackaTUM 2026 · SIXT challenge</p>
+      <h2 class="hero cap" style="--i:1">Any<br>questions?</h2>
+      <p class="lead cap orange" style="--i:2">Thank you</p>
+    </div>
+    <aside class="notes"><p>8. Questions · after 3:00</p><p>[Keep answers short; don't add claims.]</p><p><b>Privacy?</b> Read-only access, only booking confirmations are used, the user sees every extracted field and its source before booking. Demo uses sample emails.</p><p><b>What if the AI reads something wrong?</b> Every field is editable and shows the email it came from; nothing is booked without an explicit yes.</p><p><b>Isn't AI upselling just pushier upselling?</b> The opposite: fewer offers, each with a reason, plus what we left out. Irrelevant extras are never shown.</p><p><b>Does the price change per person?</b> No. Prices come from SIXT. The AI chooses what to offer and when, not what someone pays.</p><p><b>What's real?</b> The SIXT MCP booking flow end to end, LLM extraction and add-on scoring. Mocked: Gmail, payment, digital key.</p><p><b>How do you know it sells more?</b> We don't yet. It's a hypothesis; the test is attach rate per booking against today's add-on page.</p></aside>
+  </section>
+
+  <div class="chrome">
+    <p class="foot-text brand">Book the trip, not the form · hackaTUM 2026 · SIXT challenge</p>
+    <p class="stopdots"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></p>
+  </div>
+</div>
+<script src="vendor/three.min.js"></script>
+<script src="vendor/lines/LineSegmentsGeometry.js"></script>
+<script src="vendor/lines/LineMaterial.js"></script>
+<script src="vendor/lines/LineSegments2.js"></script>
+<script src="js/models.js"></script>
+<script src="js/stage.js"></script>
+<script src="js/choreo.js"></script>
+<script src="assets/runtime.js"></script>
+</body>
+</html>

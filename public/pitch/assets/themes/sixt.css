@@ -1,0 +1,18 @@
+/* theme: sixt — black, white and SIXT orange (#FF5F00). Single theme. */
+:root{
+  --bg:#050505;--bg-soft:#0C0C0C;--surface:#121212;--surface-2:#1A1A1A;
+  --border:#262626;--border-strong:#363636;
+  --text-1:#FFFFFF;--text-2:#B5B5B5;--text-3:#7A7A7A;
+  --line:#F4F4F4;
+  --accent:#FF5F00;--accent-2:#FFFFFF;--accent-3:#B5B5B5;
+  --accent-ink:#000000;
+  --good:#FFFFFF;--warn:#FF5F00;--bad:#FF5F00;
+  --grad:linear-gradient(135deg,#FF5F00,#FF8A3D);
+  --grad-soft:linear-gradient(135deg,#0C0C0C,#121212);
+  --radius:20px;--radius-sm:10px;--radius-lg:36px;
+  --shadow:0 10px 30px rgba(0,0,0,.5);
+  --shadow-lg:0 24px 62px rgba(0,0,0,.65);
+  --font-sans:'Inter',-apple-system,BlinkMacSystemFont,'Helvetica Neue',Arial,sans-serif;
+  --font-display:'Space Grotesk','Inter',-apple-system,BlinkMacSystemFont,'Helvetica Neue',Arial,sans-serif;
+  --ease:cubic-bezier(.2,.7,.2,1);
+}

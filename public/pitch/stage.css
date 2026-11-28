@@ -1,0 +1,68 @@
+/* SIXT pitch · stage + captions (modelled on the CT Bed Dock stage). Scoped to body.sixt-deck. */
+body.sixt-deck{background:#000;color:#fff;font-family:var(--font-sans)}
+.sixt-deck .deck{background:#050505}
+
+/* ---------- layers ---------- */
+#stage3d{position:absolute;left:0;top:0;width:1920px;height:1080px;display:block;z-index:0}
+.sixt-deck .vignette{position:absolute;inset:0;z-index:1;pointer-events:none;
+  background:radial-gradient(130% 100% at 55% 48%,rgba(5,5,5,0) 52%,rgba(0,0,0,.66) 100%)}
+.sixt-deck .anchors{position:absolute;inset:0;z-index:3;pointer-events:none}
+
+/* ---------- slides: transparent caption layer, cross-fade only ---------- */
+.sixt-deck .slide{background:transparent!important;transform:none!important;padding:0;display:block;
+  transition:opacity .25s ease;z-index:2;color:#fff;font-family:var(--font-sans)}
+.sixt-deck .slide.is-prev{transform:none!important}
+.sixt-deck .slide p,.sixt-deck .slide h1,.sixt-deck .slide h2,.sixt-deck .slide h3{margin:0}
+.sixt-deck .cap{opacity:0;transform:translateY(28px);
+  transition:opacity .6s var(--ease) calc(var(--i,0) * 80ms),transform .9s var(--ease) calc(var(--i,0) * 80ms)}
+.sixt-deck .slide.cap-in .cap{opacity:1;transform:none}
+body.no-anim .cap,body.no-anim .slide{transition:none!important}
+
+.scrim{position:absolute;pointer-events:none;opacity:0;transition:opacity .9s ease}
+.slide.cap-in .scrim{opacity:1}
+.scrim-left{left:0;top:0;bottom:0;width:1080px;background:linear-gradient(90deg,rgba(5,5,5,.9) 0%,rgba(5,5,5,.62) 48%,rgba(5,5,5,0) 100%)}
+.scrim-right{right:0;top:0;bottom:0;width:1120px;background:linear-gradient(270deg,rgba(5,5,5,.92) 0%,rgba(5,5,5,.65) 50%,rgba(5,5,5,0) 100%)}
+.scrim-top{left:0;right:0;top:0;height:380px;background:linear-gradient(180deg,rgba(5,5,5,.9),rgba(5,5,5,0))}
+.scrim-bottom{left:0;right:0;bottom:0;height:470px;background:linear-gradient(0deg,rgba(5,5,5,.96) 0%,rgba(5,5,5,.88) 68%,rgba(5,5,5,0) 100%)}
+
+/* ---------- type: loud, short, uppercase headlines; calm body ---------- */
+.sixt-deck .eyebrow{font-family:var(--font-display);font-size:24px;font-weight:600;line-height:1.4;letter-spacing:4px;text-transform:uppercase;color:#FF5F00}
+.sixt-deck .hero{font-family:var(--font-display);font-size:132px;font-weight:700;line-height:.94;letter-spacing:-4px;text-transform:uppercase;color:#fff}
+.sixt-deck .title{font-family:var(--font-display);font-size:92px;font-weight:700;line-height:.98;letter-spacing:-2.5px;text-transform:uppercase;color:#fff}
+.sixt-deck .lead{font-family:var(--font-display);font-size:44px;font-weight:500;line-height:1.18;letter-spacing:-.5px;color:#fff}
+.sixt-deck .body{font-size:32px;line-height:1.38;color:#B5B5B5}
+.sixt-deck .small{font-size:24px;line-height:1.4;color:#9A9A9A}
+.sixt-deck .orange{color:#FF5F00}.sixt-deck .white{color:#fff}.sixt-deck .dim{color:#7A7A7A}
+.sixt-deck .foot-text{font-size:22px;line-height:1;letter-spacing:1px;color:#7A7A7A;margin:0}
+.glass{background:rgba(14,14,14,.74);border:1px solid rgba(255,255,255,.12);border-radius:22px;
+  -webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);
+  box-shadow:0 24px 60px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,255,255,.05);box-sizing:border-box}
+.col{position:absolute;display:flex;flex-direction:column;gap:26px}
+
+/* ---------- 3D-anchored labels ---------- */
+.tlabel{position:absolute;left:0;top:0;margin:0;opacity:0;white-space:nowrap;translate:-50% -100%;
+  font-family:var(--font-display);font-size:26px;font-weight:600;line-height:1.2;color:#fff;
+  padding:8px 18px 8px 36px;border-radius:30px;background:rgba(5,5,5,.8);border:1.5px solid #FF5F00;will-change:transform,opacity}
+.tlabel::before{content:"";position:absolute;left:15px;top:50%;width:11px;height:11px;margin-top:-5.5px;border-radius:50%;background:#FF5F00}
+.tlabel.neutral{border-color:rgba(255,255,255,.35)}.tlabel.neutral::before{background:transparent;border:2px solid #B5B5B5;box-sizing:border-box}
+.tlabel.below{translate:-50% 0}
+.ttag{position:absolute;left:0;top:0;margin:0;opacity:0;display:flex;gap:14px;align-items:center;white-space:nowrap;translate:-50% -100%;
+  font-family:var(--font-display);font-size:28px;font-weight:600;color:#fff;
+  padding:10px 12px 10px 22px;border-radius:40px;background:rgba(5,5,5,.78);border:1px solid rgba(255,255,255,.2)}
+.pill{display:inline-block;font-family:var(--font-display);font-size:24px;font-weight:700;line-height:1;padding:10px 18px;border-radius:40px;white-space:nowrap;margin:0;letter-spacing:.3px}
+.pill-o{background:#FF5F00;color:#000;border:2px solid #FF5F00}
+.pill-line{border:2px solid #B5B5B5;color:#fff;background:transparent}
+
+/* ---------- persistent chrome ---------- */
+.chrome{position:absolute;left:128px;right:96px;bottom:40px;z-index:4;display:flex;justify-content:space-between;align-items:center;gap:28px;pointer-events:none}
+.chrome .brand{transition:opacity .4s ease}
+body[data-stop="cover"] .chrome .brand{opacity:0}
+.stopdots{display:flex;gap:10px;margin:0}
+.stopdots i{display:block;width:9px;height:9px;border-radius:50%;background:#333;transition:background .4s ease,transform .4s ease}
+.stopdots i.on{background:#FF5F00;transform:scale(1.25)}
+.sixt-deck .progress-bar{display:none}
+
+body.no-gl #stage3d{display:none}
+body.no-gl .deck{background:radial-gradient(90% 80% at 70% 55%,#151515 0%,#050505 70%)}
+body.is-preview .chrome{display:none}
+#dbg{position:fixed;left:8px;top:8px;z-index:99;max-width:900px;margin:0;padding:8px 10px;font:12px/1.4 monospace;color:#ffb;background:rgba(0,0,0,.8);white-space:pre-wrap}

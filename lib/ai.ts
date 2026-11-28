@@ -8,10 +8,10 @@ import type { Email } from "./inbox";
 const TRIP_SYSTEM = `You plan car rentals from a traveller's booking confirmation emails.
 Extract the trip and, for every field, cite the email id it came from and a short human label of that source.
 Rules:
-- pickupQuery / returnQuery: the arrival / departure airport as a short search query a rental site understands (e.g. "Venice Airport").
+- pickupQuery / returnQuery: the arrival / departure airport as a short search query a rental site understands (e.g. "Rome Fiumicino Airport").
 - pickupTime: landing time + about 55 minutes (baggage), rounded to 15 min. returnTime: departure time minus about 2h10, rounded to 15 min.
 - adults / children (with ages) from passenger lists. bags: total checked bags plus 1 per adult cabin bag.
-- destination: where they stay. hints: short facts that matter for the car (snow, mountains, skis, stroller, toll roads...).
+- destination: where they stay. hints: short facts that matter for the car (snow, mountains, skis, stroller, toll roads, ZTL zones, tight parking...).
 Schema:
 {"pickupQuery":{"value":string,"source":{"label":string,"emailId":string}},"pickupDate":{...YYYY-MM-DD},"pickupTime":{...HH:MM},
 "returnQuery":{...},"returnDate":{...},"returnTime":{...},"adults":{...number},"children":{"value":[{"age":number}],"source":{...}},
@@ -26,22 +26,22 @@ export async function extractTrip(emails: Email[]): Promise<{ trip: Trip; ai: bo
 
 /** Deterministic answer for the demo inbox, used when no LLM key is set. */
 function fallbackTrip(): Trip {
-  const out = { label: "ITA Airways · AZ 1491", emailId: "flight-out" };
-  const back = { label: "ITA Airways · AZ 1494", emailId: "flight-back" };
-  const bnb = { label: "Airbnb · Cortina d'Ampezzo", emailId: "airbnb" };
+  const out = { label: "ITA Airways · AZ 433", emailId: "flight-out" };
+  const back = { label: "ITA Airways · AZ 434", emailId: "flight-back" };
+  const bnb = { label: "Airbnb · Monteverde, Rome", emailId: "airbnb" };
   return {
-    pickupQuery: { value: "Venice Airport", source: out },
+    pickupQuery: { value: "Rome Fiumicino Airport", source: out },
     pickupDate: { value: "2026-12-11", source: out },
     pickupTime: { value: "11:00", source: { ...out, label: "Lands 10:05 + time for bags" } },
-    returnQuery: { value: "Venice Airport", source: back },
+    returnQuery: { value: "Rome Fiumicino Airport", source: back },
     returnDate: { value: "2026-12-15", source: back },
     returnTime: { value: "17:30", source: { ...back, label: "Departs 19:40 − 2h10" } },
     adults: { value: 2, source: out },
     children: { value: [{ age: 3 }], source: out },
     bags: { value: 4, source: { ...out, label: "2 checked + 2 cabin bags" } },
-    destination: { value: "Cortina d'Ampezzo (Dolomites)", source: bnb },
-    flightNumber: { value: "AZ 1491", source: out },
-    hints: ["Snowy mountain road to the chalet in December", "2 adults skiing for 3 days", "Travelling with a stroller"],
+    destination: { value: "Rome (Monteverde)", source: bnb },
+    flightNumber: { value: "AZ 433", source: out },
+    hints: ["Historic centre is a ZTL with cameras, don't drive in", "Tight street parking, a compact car is easier", "Day trip to Tivoli on 12 Dec", "Travelling with a stroller"],
   };
 }
 
@@ -93,12 +93,14 @@ function fallbackAddOns(trip: Trip, note: string): AddOnChoice[] {
 // ---------------------------------------------------------------------------
 export function recommendProtection(trip: Trip, packages: { id: string; name: string; price: number }[]) {
   const mountain = trip.hints.some((h) => /snow|mountain|dolomit|alps/i.test(h)) || /dolomit|cortina|alps/i.test(trip.destination.value);
-  const kids = trip.children.value.length > 0;
-  const want = mountain ? "Smart" : kids ? "Basic" : "Basic";
+  const city = trip.hints.some((h) => /ztl|parking|city|traffic/i.test(h)) || /rome|roma|milan|naples|paris|barcelona/i.test(trip.destination.value);
+  const want = mountain || city ? "Smart" : "Basic";
   const pkg = packages.find((p) => p.name.startsWith(want)) ?? packages[0];
   const reason = mountain
     ? "Snowy mountain roads: gravel and stone chips are common, so cover glass and tyres with no deductible."
-    : "Covers collisions and theft at a low daily price.";
+    : city
+      ? "Tight Roman streets and parking: small scrapes and dents are common, so cover them with no deductible."
+      : "Covers collisions and theft at a low daily price.";
   return { id: pkg.id, name: pkg.name, reason };
 }
 
@@ -117,11 +119,13 @@ people, bags, child seat, destination and road conditions. Be honest about downs
 
 function ruleWhy(c: LotCar, trip: Trip) {
   const snowy = trip.hints.some((h) => /snow|mountain/i.test(h));
+  const city = trip.hints.some((h) => /ztl|parking/i.test(h));
   const bagsOk = c.bags >= trip.bags.value;
   const parts = [
     bagsOk ? `Fits all ${trip.bags.value} bags and the stroller` : `Only ${c.bags} bags fit, so the stroller goes on the back seat`,
-    c.transmission === "automatic" ? "automatic for the hairpin turns up to Cortina" : "manual gearbox on mountain roads",
+    c.transmission === "automatic" ? (city ? "automatic for Rome's stop-and-go traffic" : "automatic for winding roads") : "manual gearbox",
     snowy && /suv|jeep|2008|avenger|x1|tiguan/i.test(c.title) ? "higher ground clearance helps in snow" : "",
+    city && /suv|x1|tiguan|kodiaq/i.test(c.title) ? "bigger to park in narrow streets" : "",
   ].filter(Boolean);
   return parts.join(", ") + ".";
 }

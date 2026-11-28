@@ -56,9 +56,9 @@ async function mockTool(name: string, args: any): Promise<any> {
   await new Promise((r) => setTimeout(r, 150));
   switch (name) {
     case "SuggestLocations":
-      return { next_step: "SelectLocation", suggestions: [{ location: { location_id: "BRANCH:44694", title: "Venice Airport", type: "airport", is_sixt_branch: true } }] };
+      return { next_step: "SelectLocation", suggestions: [{ location: { location_id: "BRANCH:44694", title: "Rome Fiumicino Airport", type: "airport", is_sixt_branch: true } }] };
     case "SelectLocation":
-      return { location_selection_id: `sel-${args.location_id}`, title: "Venice Airport", formatted_address: "Viale Galileo Galilei 30, Tessera, 30173, IT", next_step: "GetOffers" };
+      return { location_selection_id: `sel-${args.location_id}`, title: "Rome Fiumicino Airport", formatted_address: "Via dell'Aeroporto di Fiumicino, 00054 Fiumicino RM, IT", next_step: "GetOffers" };
     case "GetOffers":
       return { ...offersFx, offers: offersFx.offers.filter((o) => !args.min_passengers_count || o.passengers_count >= args.min_passengers_count) };
     case "CreateBooking": {
@@ -97,7 +97,7 @@ async function mockTool(name: string, args: any): Promise<any> {
         booking_id: args.booking_id,
         vehicle: { title: o.title, sub_title: o.subtitle, image: o.vehicle_images_v2[0].images[0].medium_url },
         pickup_at: "2026-12-11 11:00:00", return_at: "2026-12-15 17:30:00",
-        pickup_location: "Venice Airport", return_location: "Venice Airport",
+        pickup_location: "Rome Fiumicino Airport", return_location: "Rome Fiumicino Airport",
         add_ons: s.addons, total_price: `${(o.price_total.display_amount.value + extra).toFixed(2)} EUR`, currency: "EUR",
         payment_plan: "pay on pickup", missing_driver_fields: s.driver ? [] : ["first_name"],
         terms: [

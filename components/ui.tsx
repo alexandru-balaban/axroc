@@ -1,23 +1,29 @@
 "use client";
 import { useEffect, type ReactNode } from "react";
-import { Mail } from "lucide-react";
+import { Mail, Signal, Wifi, BatteryFull } from "lucide-react";
 import type { Source } from "@/lib/types";
 
-export function Phone({ children, onSkip, skipLabel }: { children: ReactNode; onSkip?: () => void; skipLabel?: string }) {
+export function Phone({ children, dark, onSkip, skipLabel }: { children: ReactNode; dark?: boolean; onSkip?: () => void; skipLabel?: string }) {
   // Embedded in the landing page hero: let the dark hero show through.
   useEffect(() => {
     if (window.self !== window.top) document.body.style.background = "transparent";
   }, []);
   return (
-    <div className="min-h-screen flex flex-col items-center justify-center gap-3 py-6">
-      <div className="relative w-[390px] h-[820px] rounded-[48px] bg-ink p-3 shadow-2xl ring-1 ring-white/15">
-        <div className="relative h-full w-full overflow-hidden rounded-[38px] bg-paper">
-          <div className="absolute left-1/2 top-2 z-20 h-7 w-28 -translate-x-1/2 rounded-full bg-ink" />
-          <div className="flex h-full flex-col overflow-y-auto pt-12">{children}</div>
+    <div className="flex min-h-screen flex-col items-center justify-center gap-3 py-6">
+      <div className="relative h-[820px] w-[390px] rounded-[52px] bg-[#0b0b0b] p-[11px] shadow-2xl ring-1 ring-white/15">
+        <div className={`relative flex h-full w-full flex-col overflow-hidden rounded-[42px] ${dark ? "bg-ink text-white" : "bg-paper text-ink"}`}>
+          {/* status bar */}
+          <div className="relative z-20 flex h-12 shrink-0 items-center justify-between px-7 pt-1 text-[13px] font-semibold">
+            <span>9:41</span>
+            <span className="absolute left-1/2 top-2.5 h-[30px] w-[108px] -translate-x-1/2 rounded-full bg-black" />
+            <span className="flex items-center gap-1.5"><Signal size={14} /><Wifi size={14} /><BatteryFull size={18} /></span>
+          </div>
+          <div className="relative min-h-0 flex-1">{children}</div>
+          <div className={`pointer-events-none absolute bottom-2 left-1/2 h-[5px] w-32 -translate-x-1/2 rounded-full ${dark ? "bg-white/70" : "bg-ink/80"}`} />
         </div>
       </div>
       {onSkip && (
-        <button onClick={onSkip} className="rounded-full bg-white/70 px-4 py-1.5 text-xs text-ink/70 hover:bg-white">
+        <button onClick={onSkip} className="rounded-full bg-white/80 px-4 py-1.5 text-xs font-medium text-ink/70 shadow-sm hover:bg-white">
           Demo: {skipLabel} →
         </button>
       )}
@@ -25,27 +31,38 @@ export function Phone({ children, onSkip, skipLabel }: { children: ReactNode; on
   );
 }
 
-export function Header({ title, sub }: { title: string; sub?: string }) {
+/** Screen layout: scrollable content + a footer pinned above the home indicator. */
+export function Screen({ children, footer, className = "" }: { children: ReactNode; footer?: ReactNode; className?: string }) {
   return (
-    <div className="px-5 pb-3">
-      <div className="mb-3 flex items-center gap-2">
-        <span className="rounded bg-sixt px-1.5 py-0.5 text-xs font-black tracking-tight text-white">SIXT</span>
-      </div>
-      <h1 className="text-[26px] font-black uppercase leading-[1.05] tracking-tight">{title}</h1>
-      {sub && <p className="mt-1 text-sm text-ink/60">{sub}</p>}
+    <div className={`flex h-full flex-col ${className}`}>
+      <div className="min-h-0 flex-1 overflow-y-auto pb-4">{children}</div>
+      {footer && <div className="shrink-0 px-5 pb-7 pt-2">{footer}</div>}
     </div>
   );
 }
 
-export function Btn({ children, onClick, variant = "primary", disabled }: { children: ReactNode; onClick?: () => void; variant?: "primary" | "dark" | "ghost"; disabled?: boolean }) {
-  const cls =
-    variant === "primary"
-      ? "bg-sixt text-white hover:bg-sixt-dark"
-      : variant === "dark"
-        ? "bg-ink text-white hover:bg-black"
-        : "bg-white text-ink border border-ink/10 hover:bg-ink/5";
+export function Header({ title, sub, kicker }: { title: string; sub?: string; kicker?: string }) {
   return (
-    <button onClick={onClick} disabled={disabled} className={`w-full rounded-xl px-4 py-3.5 text-[15px] font-semibold transition disabled:opacity-50 ${cls}`}>
+    <div className="px-5 pb-4 pt-2">
+      <div className="mb-3 flex items-center justify-between">
+        <span className="rounded-[4px] bg-sixt px-1.5 py-0.5 text-[11px] font-black tracking-tight text-white">SIXT</span>
+        {kicker && <span className="text-[11px] font-semibold uppercase tracking-wider text-ink/40">{kicker}</span>}
+      </div>
+      <h1 className="text-[26px] font-black uppercase leading-[1.02] tracking-tight">{title}</h1>
+      {sub && <p className="mt-1.5 text-[13px] text-ink/55">{sub}</p>}
+    </div>
+  );
+}
+
+export function Btn({ children, onClick, variant = "primary", disabled }: { children: ReactNode; onClick?: () => void; variant?: "primary" | "dark" | "ghost" | "light"; disabled?: boolean }) {
+  const cls = {
+    primary: "bg-sixt text-white hover:bg-sixt-dark shadow-[0_6px_20px_-6px_rgba(255,95,0,.6)]",
+    dark: "bg-ink text-white hover:bg-black",
+    ghost: "bg-transparent text-ink/70 hover:bg-ink/5",
+    light: "bg-white text-ink hover:bg-white/90",
+  }[variant];
+  return (
+    <button onClick={onClick} disabled={disabled} className={`flex w-full items-center justify-center gap-2 rounded-2xl px-4 py-4 text-[15px] font-semibold transition active:scale-[.98] disabled:opacity-40 disabled:shadow-none ${cls}`}>
       {children}
     </button>
   );
@@ -53,15 +70,26 @@ export function Btn({ children, onClick, variant = "primary", disabled }: { chil
 
 export function SourceChip({ source }: { source: Source }) {
   return (
-    <span className="inline-flex items-center gap-1 rounded-full bg-ink/5 px-2 py-0.5 text-[11px] text-ink/60">
-      <Mail size={11} /> {source.label}
+    <span className="inline-flex items-center gap-1 rounded-full bg-sixt/10 px-2 py-0.5 text-[10.5px] font-medium text-sixt-dark">
+      <Mail size={10} /> {source.label}
     </span>
   );
 }
 
 export function Card({ children, className = "" }: { children: ReactNode; className?: string }) {
-  return <div className={`rounded-2xl bg-white p-4 shadow-sm ${className}`}>{children}</div>;
+  return <div className={`rounded-2xl bg-white p-4 shadow-[0_1px_3px_rgba(0,0,0,.06)] ${className}`}>{children}</div>;
 }
 
 export const fmtDate = (d: string) =>
   new Date(d.replace(" ", "T")).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" });
+
+export function GoogleG({ size = 18 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 48 48" aria-hidden>
+      <path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z" />
+      <path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z" />
+      <path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z" />
+      <path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z" />
+    </svg>
+  );
+}

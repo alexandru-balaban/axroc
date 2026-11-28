@@ -91,4 +91,7 @@ export type LotCar = {
   tag?: string;
   why?: string;
   fuel: number;
+  body: Body;
 };
+
+export type Body = "compact" | "sedan" | "wagon" | "suv" | "van";

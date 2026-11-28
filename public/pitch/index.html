@@ -20,9 +20,9 @@
     <p id="lab-roof" class="tlabel">Roof box · ski trip</p>
     <p id="lab-seat" class="tlabel">Child seat · age 3</p>
     <p id="lab-awd" class="tlabel below">4×4 · snow on the route</p>
-    <p id="lab-t0" class="tlabel neutral">Compact · 2 bags</p>
-    <p id="lab-t1" class="tlabel">Fits skis + child seat</p>
-    <p id="lab-t2" class="tlabel neutral">Premium · +€22/day</p>
+    <p id="lab-t0" class="tlabel neutral">B2 · taken</p>
+    <p id="lab-t1" class="tlabel">B3 · BMW X1 · held for you</p>
+    <p id="lab-t2" class="tlabel neutral">B4 · free</p>
     <p id="lab-tag" class="ttag">Booked <span class="pill pill-o">Key in wallet</span></p>
   </div>
 
@@ -71,9 +71,13 @@
           <span>MUC Airport · Fri AM</span><span>2 adults + child (3)</span><span>Garmisch · ski</span><span>Back Sun PM</span>
         </div>
       </div>
-      <p class="small cap" style="--i:3">Speech to text, in your own words. Optional: connect your inbox and flight times fill in too.</p>
+      <div class="autocheck glass cap" style="--i:3">
+        <span class="ac-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.2 4.2L19 7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+        <p class="ac-t">Auto-checked with your ticket<span>LH 1234 lands 10:05 → pick-up 10:40</span></p>
+        <p class="ac-file">eticket.pdf</p>
+      </div>
     </div>
-    <aside class="notes"><p>3. Just tell us · 0:40–1:10</p><p>“Renting a car shouldn't feel like filling in a tax form. So we ask the question a good travel agent would ask: tell me about your trip.</p><p>You just talk. ‘We land in Munich Friday morning, me, my wife and our three-year-old, we're going skiing in Garmisch, back Sunday evening.’</p><p>Speech to text, and the AI turns your words into the booking: pick-up, return, who's coming, where you're going and why. You see every fact it picked up, and you can change any of it.</p><p>If you want, connect your inbox and the exact flight times fill in too. But the heart of it is the conversation.”</p></aside>
+    <aside class="notes"><p>3. Just tell us · 0:40–1:10</p><p>“Renting a car shouldn't feel like filling in a tax form. So we ask the question a good travel agent would ask: tell me about your trip.</p><p>You just talk. ‘We land in Munich Friday morning, me, my wife and our three-year-old, we're going skiing in Garmisch, back Sunday evening.’</p><p>Speech to text, and the AI turns your words into the booking: pick-up, return, who's coming, where you're going and why. You see every fact it picked up, and you can change any of it.</p><p>And if you attach your plane ticket, we auto-check it: the flight lands at 10:05, so pick-up moves to 10:40. But the heart of it is the conversation.”</p></aside>
   </section>
 
   <!-- 4 · AI upselling -->
@@ -93,25 +97,45 @@
     <aside class="notes"><p>4. AI upselling · 1:10–1:45</p><p>“Then the second half: upselling that actually fits.</p><p>Our AI checks every SIXT add-on and protection package against this trip. Skis and a child seat? Roof box. A three-year-old? The right seat, already sized. Snow forecast on the way to Garmisch? A 4×4 for nine euros a day.</p><p>And it tells you what it left out, and why. Unlimited kilometres for a 180-kilometre trip? No.</p><p>Each offer has one reason and one tap. Prices are SIXT's prices; the AI picks what to offer and when, not what you pay.”</p><p>[Prices on this slide are examples.]</p></aside>
   </section>
 
-  <!-- 5 · how it works -->
+  <!-- 5 · 24h check-in, live lot -->
+  <section class="slide s-checkin" data-title="Check-in">
+    <div class="scrim scrim-left"></div>
+    <div class="col checkin-col">
+      <p class="eyebrow cap" style="--i:0">3 · 24h check-in</p>
+      <h2 class="title cap" style="--i:1">Your car is<br><span class="orange">really there.</span></h2>
+      <p class="lead cap" style="--i:2">No more “sorry, it's gone” at the counter.</p>
+      <div class="live glass cap" style="--i:3">
+        <p class="live-h"><i></i> Live lot · Munich Airport P2</p>
+        <div class="live-row"><b>1</b><span>Check in 24 h before, like a flight</span></div>
+        <div class="live-row"><b>2</b><span>See the cars that are actually parked</span></div>
+        <div class="live-row"><b>3</b><span>Pin yours. It's held until you arrive</span></div>
+      </div>
+    </div>
+    <aside class="notes"><p>5. Check-in · 1:45–2:05</p><p>“Everyone knows this feeling: you booked a car, you land, and at the counter it's ‘sorry, we don't have that one any more’.</p><p>So 24 hours before pick-up you check in, like on a flight. We show the cars that are really on the lot right now, from SIXT's live parking data. You pin yours, and it's held for you until you arrive. Then you walk straight to bay B3.”</p><p>[Lot data is mocked in the demo.]</p></aside>
+  </section>
+
+  <!-- 6 · how it works -->
   <section class="slide s-how" data-title="How it works">
-    <div class="scrim scrim-top"></div>
-    <div class="scrim scrim-bottom"></div>
+    <div class="scrim scrim-full"></div>
     <div class="col how-col">
       <p class="eyebrow cap" style="--i:0">How it works · live on the SIXT MCP</p>
       <h2 class="title cap" style="--i:1">One brain. <span class="orange">Real bookings.</span></h2>
     </div>
-    <ol class="pipe">
-      <li class="step glass cap" style="--i:2"><p class="s-n">01 · Listen</p><p class="s-t">Your words → trip facts</p><p class="s-d">Speech to text + LLM; inbox optional</p></li>
-      <li class="step glass cap" style="--i:3"><p class="s-n">02 · Match</p><p class="s-t">Cars that fit</p><p class="s-d">GetOffers by seats, bags and gearbox</p></li>
-      <li class="step glass cap" style="--i:4"><p class="s-n">03 · Score</p><p class="s-t">Every extra vs. the trip</p><p class="s-d">Add-ons and protection ranked, with reasons</p></li>
-      <li class="step glass cap" style="--i:5"><p class="s-n">04 · Book</p><p class="s-t">One tap, your yes</p><p class="s-d">ConfirmBooking → real stage reservation</p></li>
+    <ol class="flow">
+      <li class="fstep cap" style="--i:2"><span class="f-ico"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></span><p class="f-n">01</p><p class="f-t">Listen</p><p class="f-d">Voice + tickets<br>→ trip facts</p></li>
+      <li class="farrow cap" style="--i:2" aria-hidden="true"></li>
+      <li class="fstep cap" style="--i:3"><span class="f-ico"><svg viewBox="0 0 24 24"><path d="M3 15.5V12l2-5h14l2 5v3.5M3 15.5h18M6.5 19v-3.5M17.5 19v-3.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><circle cx="7" cy="12.5" r="1.2" fill="currentColor"/><circle cx="17" cy="12.5" r="1.2" fill="currentColor"/></svg></span><p class="f-n">02</p><p class="f-t">Match</p><p class="f-d">Only cars that fit<br>seats, bags, gearbox</p></li>
+      <li class="farrow cap" style="--i:3" aria-hidden="true"></li>
+      <li class="fstep cap" style="--i:4"><span class="f-ico"><svg viewBox="0 0 24 24"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z" fill="currentColor"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z" fill="currentColor"/></svg></span><p class="f-n">03</p><p class="f-t">Suggest</p><p class="f-d">Extras ranked for<br>this trip, with reasons</p></li>
+      <li class="farrow cap" style="--i:4" aria-hidden="true"></li>
+      <li class="fstep cap" style="--i:5"><span class="f-ico"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.2 4.2L19 7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span><p class="f-n">04</p><p class="f-t">Book</p><p class="f-d">Your yes →<br>real SIXT reservation</p></li>
     </ol>
-    <p class="mocked small cap" style="--i:6">Mocked for the demo: payment, digital key, Gmail inbox.</p>
-    <aside class="notes"><p>5. How it works · 1:45–2:15</p><p>“This runs on the real SIXT MCP.</p><p>One: speech to text, then an LLM turns what you said into trip facts. Two: we call GetOffers filtered by seats, bags and gearbox, so only cars that fit come back. Three: the model scores every add-on and protection against the trip and writes the reason. Four: one tap, and after your explicit yes we call ConfirmBooking. You get a real reservation number on the stage system.</p><p>Payment, the digital key and the inbox are mocked; the booking isn't.”</p></aside>
+    <p class="mcp cap" style="--i:6"><span>SIXT MCP</span> SuggestLocations · GetOffers · CreateBooking · Protection · AddOns · ConfirmBooking</p>
+    <p class="mocked small cap" style="--i:7">Mocked for the demo: payment, digital key, live lot data.</p>
+    <aside class="notes"><p>6. How it works · 2:05–2:25</p><p>“Under the hood it's four steps, live on the real SIXT MCP.</p><p>Listen: speech to text, plus any tickets you attached, become trip facts. Match: GetOffers filtered by seats, bags and gearbox, so only cars that fit come back. Suggest: the model ranks every extra and protection for this trip and writes the reason. Book: after your yes, ConfirmBooking, and you get a real reservation number on SIXT's stage system.</p><p>Payment, the key and the lot data are mocked; the booking isn't.”</p></aside>
   </section>
 
-  <!-- 6 · why it matters -->
+  <!-- 7 · why it matters -->
   <section class="slide s-why" data-title="Why it matters">
     <div class="scrim scrim-left"></div>
     <div class="scrim scrim-bottom"></div>
@@ -119,15 +143,38 @@
       <p class="eyebrow cap" style="--i:0">Why it matters</p>
       <h2 class="title cap" style="--i:1">Easier for travellers.<br><span class="orange">Better for SIXT.</span></h2>
     </div>
-    <div class="benefits">
-      <div class="glass benefit cap" style="--i:2"><h3>For the traveller</h3><p>One trip card instead of 40 decisions. Every extra comes with a reason, and nothing is pushed.</p></div>
-      <div class="glass benefit benefit-sixt cap" style="--i:3"><h3>For SIXT</h3><p>Upsells people actually want, at the moment they need them. More extras per booking, fewer arguments at the counter.</p></div>
+    <div class="why-grid">
+      <div class="glass wcard cap" style="--i:2">
+        <h3>For you</h3>
+        <p class="w-big">Booking that feels<br><span class="orange">personal.</span></p>
+        <ul class="w-list">
+          <li><span><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></span>Say it once</li>
+          <li><span><svg viewBox="0 0 24 24"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z" fill="currentColor"/></svg></span>Remembers what you like</li>
+          <li><span><svg viewBox="0 0 24 24"><circle cx="8" cy="12" r="4" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M12 12h9M18 12v3M21 12v2" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></span>No counter, no surprise</li>
+        </ul>
+      </div>
+      <div class="glass wcard wcard-sixt cap" style="--i:3">
+        <h3 class="orange">For SIXT</h3>
+        <div class="w-tiles">
+          <div class="w-tile">
+            <img src="https://www.sixt.com/fileadmin2/files/global/sideview/user_upload/fleet/png/752x500/bmw-x1-suv-black-2023.png" alt="BMW X1" onerror="this.style.visibility='hidden'">
+            <p class="wt-t">Car model suggestion</p>
+            <p class="wt-d">From past rentals · <b>+€7</b></p>
+          </div>
+          <div class="w-tile">
+            <div class="w-cal"><span>SUN</span><b>+1</b><em>day</em></div>
+            <p class="wt-t">Extra day</p>
+            <p class="wt-d">One tap · <b>+€48</b></p>
+          </div>
+        </div>
+        <p class="w-foot">More revenue per booking, offered kindly.</p>
+      </div>
     </div>
-    <p class="hyp small cap" style="--i:4">Our hypothesis. Next step: A/B test attach rate against today's add-on page.</p>
-    <aside class="notes"><p>6. Why it matters · 2:15–2:40</p><p>“For the traveller: one card instead of forty decisions, and every extra is explained.</p><p>For SIXT: the upsell stops being a wall people click past. Offering the roof box to the family going skiing, and not to everyone, should sell more of it. That's our hypothesis, and it's easy to A/B test against today's add-on page.”</p></aside>
+    <p class="hyp small cap" style="--i:4">Example prices. Our hypothesis: A/B test against today's add-on page.</p>
+    <aside class="notes"><p>7. Why it matters · 2:25–2:45</p><p>“For you, booking finally feels personal. You say it once, it remembers what you like, and there's no counter and no surprise.</p><p>For SIXT, two new moments to earn more, offered kindly: the car model you'd actually enjoy, picked from your past rentals, and one more day with a single tap.</p><p>That's our hypothesis, and it's easy to A/B test against today's add-on page.”</p></aside>
   </section>
 
-  <!-- 7 · close -->
+  <!-- 8 · close -->
   <section class="slide s-close" data-title="Close">
     <div class="scrim scrim-left"></div>
     <div class="col close-col">
@@ -136,10 +183,10 @@
       <p class="lead cap" style="--i:2">axroc.vercel.app</p>
       <p class="closing cap" style="--i:3">Book the trip. <span class="orange">Not the form.</span></p>
     </div>
-    <aside class="notes"><p>7. Close · 2:40–3:00</p><p>“No form, no funnel, no upsell wall. You tell us your trip, and SIXT offers what you'll actually use.</p><p>The demo is live, so try it yourself.</p><p>Book the trip. Not the form.”</p><p>[Pause. Hold the slide.]</p></aside>
+    <aside class="notes"><p>8. Close · 2:45–3:00</p><p>“No form, no funnel, no upsell wall. You tell us your trip, and SIXT offers what you'll actually use.</p><p>The demo is live, so try it yourself.</p><p>Book the trip. Not the form.”</p><p>[Pause. Hold the slide.]</p></aside>
   </section>
 
-  <!-- 8 · questions -->
+  <!-- 9 · questions -->
   <section class="slide s-qa" data-title="Questions">
     <div class="scrim scrim-left"></div>
     <div class="col qa-col">
@@ -148,12 +195,12 @@
       <h2 class="hero cap" style="--i:1">Any<br>questions?</h2>
       <p class="lead cap orange" style="--i:2">Thank you</p>
     </div>
-    <aside class="notes"><p>8. Questions · after 3:00</p><p>[Keep answers short; don't add claims.]</p><p><b>Privacy?</b> Voice is only used to fill in the booking, and you see every fact before you book. The inbox is opt-in, read-only, booking confirmations only.</p><p><b>What if I mumble or change my mind?</b> Just say it again or tap a chip to edit. Nothing is booked without an explicit yes.</p><p><b>Isn't AI upselling just pushier upselling?</b> The opposite: fewer offers, each with a reason, plus what we left out. Irrelevant extras are never shown.</p><p><b>Does the price change per person?</b> No. Prices come from SIXT. The AI chooses what to offer and when, not what someone pays.</p><p><b>What's real?</b> The SIXT MCP booking flow end to end, speech to text, LLM trip extraction and add-on scoring. Mocked: payment, digital key, Gmail.</p><p><b>How do you know it sells more?</b> We don't yet. It's a hypothesis; the test is attach rate per booking against today's add-on page.</p></aside>
+    <aside class="notes"><p>9. Questions · after 3:00</p><p>[Keep answers short; don't add claims.]</p><p><b>Privacy?</b> Voice is only used to fill in the booking, and you see every fact before you book. The inbox is opt-in, read-only, booking confirmations only.</p><p><b>What if I mumble or change my mind?</b> Just say it again or tap a chip to edit. Nothing is booked without an explicit yes.</p><p><b>Isn't AI upselling just pushier upselling?</b> The opposite: fewer offers, each with a reason, plus what we left out. Irrelevant extras are never shown.</p><p><b>Does the price change per person?</b> No. Prices come from SIXT. The AI chooses what to offer and when, not what someone pays.</p><p><b>What's real?</b> The SIXT MCP booking flow end to end, speech to text, LLM trip extraction and add-on scoring. Mocked: payment, digital key, Gmail.</p><p><b>How do you know it sells more?</b> We don't yet. It's a hypothesis; the test is attach rate per booking against today's add-on page.</p></aside>
   </section>
 
   <div class="chrome">
     <p class="foot-text brand"><span class="sixt-badge sm">SIXT</span><b>AXROC</b> · Book the trip, not the form · hackaTUM 2026</p>
-    <p class="stopdots"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></p>
+    <p class="stopdots"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></p>
   </div>
 </div>
 <script src="vendor/three.min.js"></script>

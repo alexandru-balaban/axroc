@@ -59,10 +59,12 @@
       { pos: orbitPos([0, 0.9, 0.3], 9.6, 2.2, 32), look: [0, 0.9, 0.3], sx: 0.22, sy: -0.02 }) },
     { name: 'upsell', idle: 'breathe', st: S(mix(UPSOLD, { lab: 1 }),
       { pos: orbitPos([0, 1.0, -0.1], 9.2, 4.0, 64), look: [0, 1.0, -0.1], sx: -0.24, sy: -0.02 }) },
-    { name: 'how', idle: 'breathe', st: S(mix(UPSOLD, { cv0: 1, cv2: 1, links: 1, tags: 1, glow: 0.8 }),
-      { pos: orbitPos([0, 0.9, 0], 13.5, 5.4, 16), look: [0, 0.9, 0], sx: 0.08, sy: 0.12 }) },
+    { name: 'checkin', idle: 'breathe', st: S(mix(UPSOLD, { cv0: 1, cv2: 1, tags: 1, glow: 1, cb0: 0.35, cb2: 0.6 }),
+      { pos: orbitPos([0, 0.4, 0.4], 9.5, 15.5, 10), look: [0, 0.4, 0.4], sx: 0.24, sy: -0.04 }) },
+    { name: 'how', idle: 'breathe', st: S(mix(UPSOLD, { light: 0.6, glow: 0.5, lights: 0.6, stripe: 0.4 }),
+      { pos: orbitPos([0, 1.0, 0], 12.5, 3.2, 40), look: [0, 1.0, 0], sx: 0.0, sy: 0.0 }) },
     { name: 'why', idle: 'breathe', st: S(mix(UPSOLD, { light: 0.85 }),
-      { pos: orbitPos([0, 1.0, 0], 11.5, 3.6, -34), look: [0, 1.0, 0], sx: 0.22, sy: 0.17 }) },
+      { pos: orbitPos([0, 1.0, 0], 11.0, 3.4, -34), look: [0, 1.0, 0], sx: 0.24, sy: 0.24 }) },
     { name: 'close', idle: 'push', st: S(mix(UPSOLD, { tag: 1 }), { pos: orbitPos(LK, 9.0, 2.3, 48), look: LK, sx: 0.24, sy: -0.03 }) },
     { name: 'qa', idle: 'none', hold: true, st: S(mix(UPSOLD, { tag: 1 }), { pos: orbitPos(LK, 9.6, 2.3, 48), look: LK, sx: 0.3, sy: -0.03 }) }
   ];
@@ -79,10 +81,12 @@
       cb1: [1.3, 2.1], lights: [1.9, 2.15, 'out'], glow: [1.9, 2.6], cap: 1.6 },
     // inbox → upsell: data stream fades, roof box draws in, child seat appears, labels last
     { cam: [0, 2.2], mail: [0, 0.6], glow: [0.4, 1.4], roof: [1.0, 2.0, 'lin'], seat: [1.7, 2.3], lab: [2.1, 2.6], cap: 1.5 },
-    // upsell → how: labels off, camera pulls back, the neighbours appear, links run along the wall
-    { cam: [0, 2.4], lab: [0, 0.4], glow: [0, 1.0], cv0: [0.7, 1.4], cv2: [0.9, 1.6], links: [1.4, 2.2, 'lin'], tags: [1.9, 2.5] },
+    // upsell → check-in: labels off, camera rises over the lot, the neighbours appear, live bay tags last
+    { cam: [0, 2.4], lab: [0, 0.4], cv0: [0.7, 1.4], cv2: [0.9, 1.6], cb0: [0.7, 1.6], cb2: [0.9, 1.8], tags: [1.9, 2.5] },
+    // check-in → how: neighbours leave, the lot dims behind the flow
+    { cam: [0, 2.2], tags: [0, 0.4], cv0: [0.2, 0.9], cv2: [0.2, 0.9], light: [0, 1.2], glow: [0, 1.0], lights: [0, 1.0], stripe: [0, 1.2] },
     // how → why
-    { cam: [0, 2.2], links: [0, 0.6], tags: [0, 0.4], glow: [0, 1.0], cv0: [0.2, 0.9], cv2: [0.2, 0.9], light: [0, 1.2] },
+    { cam: [0, 2.2], light: [0, 1.2], glow: [0, 1.0], lights: [0, 0.8], stripe: [0, 1.0] },
     // why → close
     { cam: [0, 2.2], light: [0, 1.2], tag: [1.7, 2.3] },
     { cam: [0, 1.6] }

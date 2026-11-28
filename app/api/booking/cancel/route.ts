@@ -1,3 +1,5 @@
+export const maxDuration = 60;
+
 import { cancelBooking } from "@/lib/booking";
 import { SIXT_ID } from "@/lib/profile";
 

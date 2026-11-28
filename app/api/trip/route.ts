@@ -1,3 +1,5 @@
+export const maxDuration = 60;
+
 import { INBOX } from "@/lib/inbox";
 import { extractTrip } from "@/lib/ai";
 

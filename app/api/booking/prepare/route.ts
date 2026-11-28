@@ -1,3 +1,5 @@
+export const maxDuration = 60;
+
 import { prepareBooking } from "@/lib/booking";
 import { SIXT_ID } from "@/lib/profile";
 import type { Trip } from "@/lib/types";

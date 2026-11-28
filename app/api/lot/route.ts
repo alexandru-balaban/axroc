@@ -1,3 +1,5 @@
+export const maxDuration = 60;
+
 import { buildLot } from "@/lib/lot";
 import { explainFits } from "@/lib/ai";
 import type { Offer, Trip } from "@/lib/types";

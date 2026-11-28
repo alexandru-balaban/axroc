@@ -1,3 +1,5 @@
+export const maxDuration = 60;
+
 import { confirmBooking } from "@/lib/booking";
 
 export async function POST(req: Request) {

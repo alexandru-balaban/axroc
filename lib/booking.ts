@@ -179,10 +179,11 @@ that would suit this trip better. Sound like a friend who knows their taste: men
 Never use sales words (upgrade, deal, offer, only, save, premium) and don't mention the price. Schema: {"reason":string}`,
     JSON.stringify({ past: PAST_RENTALS, trip: { destination: trip.destination.value, people, bags: trip.bags.value, hints: trip.hints }, current: { title: base.title, group: base.group_type, bags: base.bags_count, transmission: base.transmission_type }, upgrade: { title: pick.title, group: pick.group_type, bags: pick.bags_count, transmission: pick.transmission_type, extra: `€${extraTotal}` } }),
   );
-  const fav = prof.favGroup.toLowerCase().replace(/_/g, " ");
+  const favRaw = prof.favGroup.toLowerCase().replace(/_/g, " ");
+  const fav = favRaw === "suv" ? "an SUV" : /^[aeiou]/.test(favRaw) ? `an ${favRaw}` : `a ${favRaw}`;
   const reason = llm?.reason ?? (
     pick.group_type === prof.favGroup
-      ? `You went for a ${fav} on ${prof.favCount} of your last ${prof.count} trips. The ${pick.title} feels like that, with room for ${pick.bags_count} bags${pick.transmission_type === "automatic" ? " and an automatic for the mountain roads" : ""}.`
+      ? `You went for ${fav} on ${prof.favCount} of your last ${prof.count} trips. The ${pick.title} feels like that, with room for ${pick.bags_count} bags${pick.transmission_type === "automatic" ? " and an automatic for the mountain roads" : ""}.`
       : `Your last trips were in the ${prof.cars.slice(0, 2).join(" and ")}. The ${pick.title} is closer to what you like: ${pick.bags_count} bags, ${pick.transmission_type}.`
   );
   return { offer: pick, extraTotal, pct, reason, basedOn: prof.count };

@@ -672,19 +672,42 @@ export function BookingScreen({ trip: initialTrip, transcript = "", onBooked }: 
 
 function ExtraDayCard({ b, onYes, onNo }: { b: PreparedBooking; onYes: () => void; onNo: () => void }) {
   const e = b.extraDay!;
+  const oldReturn = new Date(`${e.newReturnDate}T12:00:00Z`);
+  oldReturn.setUTCDate(oldReturn.getUTCDate() - 1);
+  const day = (d: Date) => d.toLocaleDateString("en-GB", { weekday: "short", timeZone: "UTC" });
+  const num = (d: Date) => d.toLocaleDateString("en-GB", { day: "numeric", timeZone: "UTC" });
+  const next = new Date(`${e.newReturnDate}T12:00:00Z`);
   return (
     <Card className="fade-up">
       <div className="flex gap-3">
-        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-paper text-ink/70"><CalendarPlus size={15} /></span>
+        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-sixt/10 text-sixt"><CalendarPlus size={15} /></span>
         <div className="min-w-0 flex-1">
           <p className="text-[14px] font-bold leading-tight">No rush on the way back?</p>
-          <p className="mt-0.5 text-[12.5px] leading-snug text-ink/60">
+          <p className="mt-1 text-[12.5px] leading-snug text-ink/65">
             Keep the car until {fmtDate(e.newReturnDate)} and drive to the airport relaxed. {e.extraTotal <= 0 ? "The extra day costs nothing." : `That's €${e.extraTotal.toFixed(0)} for the whole extra day, everything included.`}
           </p>
         </div>
       </div>
-      <div className="mt-3 flex items-center gap-2 pl-11">
-        <button onClick={onYes} className="rounded-xl border border-ink/15 px-3.5 py-2 text-[12.5px] font-semibold text-ink hover:bg-ink/5">Keep it a day longer</button>
+      {/* visual: old return day crossed over to the new one, like the car tile in the suggestion card */}
+      <div className="mt-3 flex items-center gap-3 rounded-xl bg-paper p-2.5 pl-3">
+        <div className="min-w-0 flex-1">
+          <p className="text-[13.5px] font-semibold leading-tight">{e.days} days instead of {e.days - 1}</p>
+          <p className="text-[11.5px] text-ink/50">Return {fmtDate(e.newReturnDate)} · {e.extraTotal <= 0 ? "free" : `€${e.extraTotal.toFixed(0)} more for the trip`}</p>
+        </div>
+        <div className="flex shrink-0 items-center gap-1.5" aria-hidden>
+          <span className="flex h-11 w-10 flex-col overflow-hidden rounded-lg bg-white text-center opacity-50 shadow-[0_1px_2px_rgba(0,0,0,.08)]">
+            <span className="bg-ink/40 text-[8.5px] font-bold uppercase leading-[14px] text-white">{day(oldReturn)}</span>
+            <span className="text-[15px] font-black leading-[28px] text-ink/60 line-through">{num(oldReturn)}</span>
+          </span>
+          <ChevronRight size={14} className="text-ink/30" />
+          <span className="flex h-11 w-10 flex-col overflow-hidden rounded-lg bg-white text-center shadow-[0_2px_6px_rgba(255,95,0,.25)] ring-1 ring-sixt/40">
+            <span className="bg-sixt text-[8.5px] font-bold uppercase leading-[14px] text-white">{day(next)}</span>
+            <span className="text-[15px] font-black leading-[28px]">{num(next)}</span>
+          </span>
+        </div>
+      </div>
+      <div className="mt-3 flex items-center gap-2">
+        <button onClick={onYes} className="rounded-xl bg-sixt px-3.5 py-2 text-[12.5px] font-semibold text-white shadow-[0_4px_14px_-4px_rgba(255,95,0,.6)] hover:bg-sixt-dark">Keep it a day longer</button>
         <button onClick={onNo} className="rounded-xl px-3 py-2 text-[12.5px] text-ink/50 hover:bg-ink/5">Not needed</button>
       </div>
     </Card>
@@ -706,12 +729,12 @@ function SuggestionCard({ b, onYes, onNo }: { b: PreparedBooking; onYes: () => v
       <div className="mt-3 flex items-center gap-3 rounded-xl bg-paper p-2.5 pl-3">
         <div className="min-w-0 flex-1">
           <p className="text-[13.5px] font-semibold leading-tight">{u.offer.title}</p>
-          <p className="text-[11.5px] capitalize text-ink/50">{u.offer.bags_count} bags · {u.offer.transmission_type} · €{u.extraTotal.toFixed(0)} more for the trip</p>
+          <p className="text-[11.5px] text-ink/50">{u.offer.bags_count} bags · {u.offer.transmission_type[0].toUpperCase() + u.offer.transmission_type.slice(1)} · €{u.extraTotal.toFixed(0)} more for the trip</p>
         </div>
         {u.offer.image && <img onError={(e) => (e.currentTarget.style.display = "none")} src={u.offer.image} alt="" className="h-10 w-20 object-contain" />}
       </div>
       <div className="mt-3 flex items-center gap-2">
-        <button onClick={onYes} className="rounded-xl border border-ink/15 px-3.5 py-2 text-[12.5px] font-semibold text-ink hover:bg-ink/5">Take the {u.offer.title.split(" ").slice(0, 2).join(" ")}</button>
+        <button onClick={onYes} className="rounded-xl bg-sixt px-3.5 py-2 text-[12.5px] font-semibold text-white shadow-[0_4px_14px_-4px_rgba(255,95,0,.6)] hover:bg-sixt-dark">Take the {u.offer.title.split(" ").slice(0, 2).join(" ")}</button>
         <button onClick={onNo} className="rounded-xl px-3 py-2 text-[12.5px] text-ink/50 hover:bg-ink/5">I&apos;m happy with mine</button>
       </div>
     </Card>

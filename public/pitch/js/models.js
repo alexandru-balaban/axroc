@@ -35,7 +35,7 @@
 
   function solidMat(col) {
     return new T.MeshLambertMaterial({
-      color: col || 0x0F1C1F, emissive: 0x081113, transparent: true, opacity: 1,
+      color: col || 0x0F1C1F, emissive: 0x081113, transparent: true, opacity: 1, side: T.DoubleSide,
       polygonOffset: true, polygonOffsetFactor: 1.5, polygonOffsetUnits: 2
     });
   }
@@ -201,6 +201,42 @@
   var CAR = { W: 1.84, WR: 0.36 };
   function taper(y) { return 1 - 0.16 * smooth(0.95, 1.5, y); }   // tumblehome: greenhouse narrower than the body
 
+
+  function chaikinOpen(pts, it) {
+    for (var k = 0; k < it; k++) {
+      var out = [pts[0]];
+      for (var i = 0; i < pts.length - 1; i++) {
+        var a = pts[i], b = pts[i + 1];
+        out.push([a[0] * 0.75 + b[0] * 0.25, a[1] * 0.75 + b[1] * 0.25], [a[0] * 0.25 + b[0] * 0.75, a[1] * 0.25 + b[1] * 0.75]);
+      }
+      out.push(pts[pts.length - 1]); pts = out;
+    }
+    return pts;
+  }
+  /* Door lettering "SIXT" as plain strokes (not the logo). Glyphs in a 0.62 × 1 box, origin bottom-left. */
+  var GLYPHS = {
+    S: [[[0.6, 0.84], [0.47, 0.98], [0.15, 0.98], [0.02, 0.84], [0.02, 0.64], [0.16, 0.53], [0.46, 0.47], [0.6, 0.36], [0.6, 0.15], [0.46, 0.02], [0.14, 0.02], [0.0, 0.16]]],
+    I: [[[0.3, 0.0], [0.3, 1.0]]],
+    X: [[[0.02, 1.0], [0.6, 0.0]], [[0.6, 1.0], [0.02, 0.0]]],
+    T: [[[0.0, 1.0], [0.62, 1.0]], [[0.31, 1.0], [0.31, 0.0]]]
+  };
+  /** Adds "SIXT" on both flanks. at(side, z, y) maps a side point to 3D; zc = centre along the car, y0 = baseline, h = letter height. */
+  function letterSIXT(segs, at, zc, y0, h) {
+    var adv = 0.86, total = (3 * adv + 0.62) * h;
+    [-1, 1].forEach(function (side) {
+      'SIXT'.split('').forEach(function (ch, k) {
+        GLYPHS[ch].forEach(function (stroke) {
+          var pts = (ch === 'S' ? chaikinOpen(stroke, 2) : stroke);
+          for (var i = 0; i < pts.length - 1; i++) {
+            var u0 = k * adv * h + pts[i][0] * h, u1 = k * adv * h + pts[i + 1][0] * h;
+            segs.add(at(side, zc - side * (u0 - total / 2), y0 + pts[i][1] * h), at(side, zc - side * (u1 - total / 2), y0 + pts[i + 1][1] * h));
+          }
+        });
+      });
+    });
+    return segs;
+  }
+
   function buildProfile() {
     var AR = 0.45, pts = [];
     function arch(cz) { for (var i = 0; i <= 14; i++) { var a = i / 14 * Math.PI; pts.push([cz + AR * Math.cos(a), 0.34 + AR * Math.sin(a) * 0.92, 1]); } }
@@ -262,6 +298,10 @@
 
     var mainMat = lineMat({ color: COL.line, lw: opts.lw || 3.2 });
     var innerMat = lineMat({ color: 0x8A8A8A, lw: 1.4, opacity: 0.9 });
+    var brandMat = lineMat({ color: COL.orange, lw: 2.6 });
+    brandMat.transparent = true;   // drawn after the body, so the far-side lettering is hidden by it
+    var brandL = makeLines(letterSIXT(new Segs(), function (sd, z, y) { return P(sd * 1.004, z, y); }, 0.25, 0.5, 0.24), brandMat);
+    brandL.renderOrder = 6; body.add(brandL);
     body.add(makeLines(main, mainMat)); body.add(makeLines(inner, innerMat));
 
     // wheels
@@ -314,6 +354,7 @@
         tmp.copy(cDim).lerp(cOn, bright); mainMat.color.copy(tmp).multiplyScalar(op); mainMat.opacity = 1;
         wheelMat.color.copy(tmp).multiplyScalar(op);
         innerMat.color.setHex(0x8A8A8A).multiplyScalar((0.45 + 0.55 * bright) * op);
+        brandMat.color.setHex(COL.orange).multiplyScalar((0.35 + 0.65 * bright) * op);
         lampMat.opacity = lights * op; tailMat.opacity = lights * op;
         hl[0].material.opacity = hl[1].material.opacity = 0.55 * lights * op; tl.material.opacity = 0.35 * lights * op;
         // roof box draws in segment by segment
@@ -391,6 +432,9 @@
     var accentMat = lineMat({ color: COL.line, lw: 2.4 }), lampMat = lineMat({ color: 0xFFFFFF, lw: 4.2 }), tailMat = lineMat({ color: COL.orange, lw: 4 });
     root.add(makeLines(main, mainMat)); root.add(makeLines(inner, innerMat)); root.add(makeLines(accent, accentMat));
     root.add(makeLines(lamps, lampMat)); root.add(makeLines(tails, tailMat));
+    var bm = lineMat({ color: COL.orange, lw: 2.6 }); bm.transparent = true;
+    var bl = makeLines(letterSIXT(new Segs(), function (sd, z, y) { return P(sd * 1.004, z, y); }, 0.1, 0.5, 0.22), bm); bl.renderOrder = 6; root.add(bl);
+    smat.opacity = 1; smat.depthWrite = true;
     [-1, 1].forEach(function (sx) { var h = glowSprite(0xFFFFFF, 0.8, 0.5); h.position.set(0.66 * sx, 0.62, 2.45); root.add(h); });
 
     var wheelMat = lineMat({ color: COL.line, lw: 2.8 });

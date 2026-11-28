@@ -330,6 +330,90 @@
   CARM.makeCar = makeCar;
 
   /* =====================================================================
+   * Sports coupe (M4-like): long bonnet, fastback roof, tall twin grille, big wheels.
+   * Same drawing style as makeCar; used for the "A car you'll love" render.
+   * ===================================================================== */
+  function makeCoupe(opts) {
+    opts = opts || {};
+    var root = new T.Group(), W = 1.92, R = 0.37, AR = 0.45, AX = 1.45;
+    function tp(y) { return 1 - 0.2 * smooth(0.9, 1.3, y); }
+    var pts = [];
+    function arch(cz) { for (var i = 0; i <= 16; i++) { var a = i / 16 * Math.PI; pts.push([cz + AR * Math.cos(a), 0.37 + AR * Math.sin(a) * 0.9, 1]); } }
+    pts.push([2.36, 0.24]); pts.push([AX + AR, 0.26, 1]); arch(AX); pts.push([AX - AR, 0.26, 1]);
+    pts.push([-AX + AR, 0.26, 1]); arch(-AX); pts.push([-AX - AR, 0.26, 1]);
+    pts.push([-2.32, 0.28]); pts.push([-2.38, 0.62]); pts.push([-2.3, 0.93]); pts.push([-2.02, 0.99]);
+    pts.push([-1.74, 1.0]); pts.push([-0.95, 1.27]); pts.push([-0.12, 1.31]); pts.push([0.95, 0.97]);
+    pts.push([2.08, 0.8]); pts.push([2.38, 0.56]);
+    var prof = chaikin(pts, 2);
+
+    var smat = solidMat(0x0E0E0E);
+    var shape = new T.Shape(); shape.moveTo(prof[0][0], prof[0][1]);
+    for (var i = 1; i < prof.length; i++) shape.lineTo(prof[i][0], prof[i][1]);
+    var geo = new T.ExtrudeGeometry(shape, { depth: W, bevelEnabled: false, curveSegments: 1 });
+    geo.translate(0, 0, -W / 2);
+    geo.applyMatrix4(new T.Matrix4().set(0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 0, 0, 0, 0, 1));
+    var pa = geo.attributes.position;
+    for (i = 0; i < pa.count; i++) pa.setX(i, pa.getX(i) * tp(pa.getY(i)));
+    geo.computeVertexNormals();
+    root.add(new T.Mesh(geo, smat));
+
+    function P(side, z, y) { return V(side * W / 2 * tp(y), y, z); }
+    var main = new Segs(), inner = new Segs(), lamps = new Segs(), tails = new Segs(), accent = new Segs();
+    [-1, 1].forEach(function (s) {
+      main.poly(prof.map(function (q) { return P(s, q[0], q[1]); }), true);
+      inner.poly(chaikin([[-1.62, 0.99], [-0.93, 1.24], [-0.1, 1.28], [0.86, 0.97]], 1).map(function (q) { return P(s * 0.995, q[0], q[1]); }), true);
+      inner.add(P(s, -1.18, 1.0), P(s, -1.0, 1.17));                 // rear quarter kink
+      inner.add(P(s, -0.62, 0.34), P(s, -0.62, 0.97));               // door shut line
+      inner.add(P(s, 0.92, 0.42), P(s, 0.98, 0.95));                 // front door line
+      inner.add(P(s, -2.28, 0.95), P(s, 0.95, 0.95));                // shoulder line
+      inner.add(P(s, -0.95, 0.33), P(s, 0.95, 0.33));                // sill
+      inner.add(P(s, -0.3, 0.84), P(s, -0.08, 0.84));                // handle
+      accent.add(P(s, 1.12, 0.6), P(s, 1.34, 0.66));                 // side gill
+    });
+    [[2.36, 0.24], [2.38, 0.56], [2.08, 0.8], [0.95, 0.97], [-0.12, 1.31], [-0.95, 1.27], [-1.74, 1.0], [-2.02, 0.99], [-2.3, 0.93], [-2.38, 0.62], [-2.32, 0.28]].forEach(function (q) {
+      main.add(P(-1, q[0], q[1]), P(1, q[0], q[1]));
+    });
+    inner.poly([P(-0.95, 0.95, 0.98), P(0.95, 0.95, 0.98), P(0.84, -0.1, 1.29), P(-0.84, -0.1, 1.29)], true);   // windscreen
+    inner.poly([P(-0.86, -1.72, 1.0), P(0.86, -1.72, 1.0), P(0.8, -0.95, 1.26), P(-0.8, -0.95, 1.26)], true);  // rear glass
+    // tall twin grille with slats
+    [-1, 1].forEach(function (sx) {
+      var cx = 0.19 * sx, hw = 0.15, y0 = 0.28, y1 = 0.64, z = 2.385;
+      var g = chaikin([[cx - hw, y0], [cx + hw, y0], [cx + hw, y1], [cx - hw, y1]], 2).map(function (q) { return V(q[0], q[1], z); });
+      accent.poly(g, true);
+      for (var k = 1; k < 4; k++) { var x = cx - hw + 2 * hw * k / 4; inner.add(V(x, y0 + 0.04, z), V(x, y1 - 0.04, z)); }
+      lamps.add(V(0.42 * sx, 0.6, 2.36), V(0.86 * sx, 0.66, 2.26));     // angular headlight
+      lamps.add(V(0.5 * sx, 0.55, 2.36), V(0.8 * sx, 0.58, 2.28));
+      inner.add(V(0.5 * sx, 0.3, 2.36), V(0.86 * sx, 0.34, 2.3));        // lower intake
+      tails.add(V(0.5 * sx, 0.86, -2.33), V(0.9 * sx, 0.84, -2.3)); tails.add(V(0.9 * sx, 0.84, -2.3), V(0.92 * sx, 0.74, -2.31));
+      [0.52, 0.72].forEach(function (ex) { inner.poly(circlePts(ex * sx, 0.33, -2.34, 0.06, 12, 'xy'), false); });   // quad exhaust
+    });
+    var mainMat = lineMat({ color: COL.line, lw: opts.lw || 3.4 }), innerMat = lineMat({ color: 0x8A8A8A, lw: 1.4, opacity: 0.9 });
+    var accentMat = lineMat({ color: COL.line, lw: 2.4 }), lampMat = lineMat({ color: 0xFFFFFF, lw: 4.2 }), tailMat = lineMat({ color: COL.orange, lw: 4 });
+    root.add(makeLines(main, mainMat)); root.add(makeLines(inner, innerMat)); root.add(makeLines(accent, accentMat));
+    root.add(makeLines(lamps, lampMat)); root.add(makeLines(tails, tailMat));
+    [-1, 1].forEach(function (sx) { var h = glowSprite(0xFFFFFF, 0.8, 0.5); h.position.set(0.66 * sx, 0.62, 2.45); root.add(h); });
+
+    var wheelMat = lineMat({ color: COL.line, lw: 2.8 });
+    [[-0.84, AX], [0.84, AX], [-0.84, -AX], [0.84, -AX]].forEach(function (w) {
+      var g = new T.Group(); g.position.set(w[0], R, w[1]);
+      g.add(new T.Mesh(new T.CylinderGeometry(R, R, 0.28, 32).rotateZ(Math.PI / 2), smat));
+      var sg = new Segs(), side = w[0] > 0 ? 0.145 : -0.145;
+      sg.poly(circlePts(side, 0, 0, R, 36, 'zy'), false);
+      sg.poly(circlePts(side, 0, 0, R * 0.76, 30, 'zy'), false);
+      sg.poly(circlePts(side, 0, 0, R * 0.16, 10, 'zy'), false);
+      for (var k = 0; k < 5; k++) {
+        var a = k / 5 * Math.PI * 2;
+        [-0.12, 0.12].forEach(function (d) { sg.add(V(side, Math.sin(a) * R * 0.18, Math.cos(a) * R * 0.18), V(side, Math.sin(a + d) * R * 0.74, Math.cos(a + d) * R * 0.74)); });
+      }
+      g.add(makeLines(sg, wheelMat)); root.add(g);
+    });
+    var under = floorGlow(COL.orange, 6.0); under.position.y = 0.01; under.material.opacity = 0.35; root.add(under);
+    return { root: root };
+  }
+  CARM.makeCoupe = makeCoupe;
+
+
+  /* =====================================================================
    * Decision clutter: ~40 floating form cards (toggle + label line), one shared material.
    * ===================================================================== */
   function makeClutter(n) {

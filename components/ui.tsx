@@ -1,12 +1,16 @@
 "use client";
-import type { ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
 import { Mail } from "lucide-react";
 import type { Source } from "@/lib/types";
 
 export function Phone({ children, onSkip, skipLabel }: { children: ReactNode; onSkip?: () => void; skipLabel?: string }) {
+  // Embedded in the landing page hero: let the dark hero show through.
+  useEffect(() => {
+    if (window.self !== window.top) document.body.style.background = "transparent";
+  }, []);
   return (
     <div className="min-h-screen flex flex-col items-center justify-center gap-3 py-6">
-      <div className="relative w-[390px] h-[820px] rounded-[48px] bg-ink p-3 shadow-2xl">
+      <div className="relative w-[390px] h-[820px] rounded-[48px] bg-ink p-3 shadow-2xl ring-1 ring-white/15">
         <div className="relative h-full w-full overflow-hidden rounded-[38px] bg-paper">
           <div className="absolute left-1/2 top-2 z-20 h-7 w-28 -translate-x-1/2 rounded-full bg-ink" />
           <div className="flex h-full flex-col overflow-y-auto pt-12">{children}</div>

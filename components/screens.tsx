@@ -1119,7 +1119,7 @@ export function WalkAround({ car, reservationId, onDone }: { car: LotCar; reserv
   const [report, setReport] = useState<ConditionReport | null>(null);
   const reportReq = useRef<Promise<ConditionReport> | null>(null);
   const dent = DEMO_DAMAGES[0];
-  const showBox = t >= dent.atSecond - 0.6 && t <= dent.atSecond + 1.2;
+  const showBox = t >= dent.atSecond - 0.3 && t <= dent.atSecond + 0.5; // brief flash on the dent, under a second
   const side = SIDES.find((x) => t >= x.from && t < x.to)?.label ?? "";
   const seen = new Set(SIDES.filter((x) => t >= x.from + 1).map((x) => x.label));
 

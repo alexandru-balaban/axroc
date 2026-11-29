@@ -3,7 +3,7 @@ import { useEffect, useRef, type ReactNode } from "react";
 import { Mail, Mic, Sparkles, Signal, Wifi, BatteryFull, Paperclip, ChevronLeft } from "lucide-react";
 import type { Source } from "@/lib/types";
 
-export function Phone({ children, dark, onSkip, skipLabel, onBack }: { children: ReactNode; dark?: boolean; onSkip?: () => void; skipLabel?: string; onBack?: () => void }) {
+export function Phone({ children, dark, onSkip, skipLabel, onBack, below }: { children: ReactNode; dark?: boolean; onSkip?: () => void; skipLabel?: string; onBack?: () => void; below?: ReactNode }) {
   // Embedded in the landing page hero: let the dark hero show through.
   useEffect(() => {
     if (window.self !== window.top) document.body.style.background = "transparent";
@@ -29,10 +29,15 @@ export function Phone({ children, dark, onSkip, skipLabel, onBack }: { children:
           <div className={`pointer-events-none absolute bottom-2 left-1/2 h-[5px] w-32 -translate-x-1/2 rounded-full ${dark ? "bg-white/70" : "bg-ink/80"}`} />
         </div>
       </div>
-      {onSkip && (
-        <button onClick={onSkip} className="rounded-full bg-white/80 px-4 py-1.5 text-xs font-medium text-ink/70 shadow-sm hover:bg-white">
-          Demo: {skipLabel} →
-        </button>
+      {(onSkip || below) && (
+        <div className="flex flex-wrap items-center justify-center gap-2">
+          {onSkip && (
+            <button onClick={onSkip} className="rounded-full bg-white/80 px-4 py-1.5 text-xs font-medium text-ink/70 shadow-sm hover:bg-white">
+              Demo: {skipLabel} →
+            </button>
+          )}
+          {below}
+        </div>
       )}
     </div>
   );

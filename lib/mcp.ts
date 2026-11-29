@@ -1,6 +1,7 @@
 import offersFx from "./fixtures/offers.json";
 import addonsFx from "./fixtures/addons.json";
 import protectionFx from "./fixtures/protection.json";
+import { AsyncLocalStorage } from "node:async_hooks";
 import type { TraceStep } from "./types";
 
 const URL_ = process.env.SIXT_MCP_URL || "https://hackatum26-mcp-stage.goorange.sixt.com/customer/mcp";
@@ -13,6 +14,15 @@ async function wireLog(entry: Record<string, unknown>) {
   const { appendFile } = await import("node:fs/promises");
   await appendFile(WIRE_LOG, JSON.stringify({ at: new Date().toISOString(), ...entry }) + "\n").catch(() => {});
 }
+
+// Presentation mode fallback: everything run inside withMock() uses the mock tools. Bookings and reservations made
+// there are remembered, so later calls about them (update, confirm, cancel) also stay on the mock.
+const mockScope = new AsyncLocalStorage<true>();
+// On globalThis: Next bundles each API route on its own, so a plain module-level Set isn't shared between routes.
+const mockIds: Set<string> = ((globalThis as { __sixtMockIds?: Set<string> }).__sixtMockIds ??= new Set());
+export const withMock = <T>(fn: () => Promise<T>) => mockScope.run(true, fn);
+const isMocked = (args: Record<string, unknown>) =>
+  MOCK || !!mockScope.getStore() || [args.booking_id, args.reservation_id].some((id) => typeof id === "string" && (id.startsWith("mock-") || mockIds.has(id)));
 
 let rpcId = 1;
 let lastCall = 0;
@@ -29,7 +39,7 @@ export async function callTool<T = any>(
 ): Promise<T> {
   const t0 = Date.now();
   try {
-    const result = (MOCK ? await mockTool(name, args) : await liveTool(name, args)) as T;
+    const result = (isMocked(args) ? await mockTool(name, args) : await liveTool(name, args)) as T;
     let d: string | undefined;
     try { d = detail?.(result); } catch { d = undefined; }
     trace?.push({ tool: name, kind: "sixt", summary: summary ?? name, detail: d, ms: Date.now() - t0, ok: true });
@@ -61,11 +71,18 @@ async function liveTool(name: string, args: Record<string, unknown>) {
 }
 
 // ---------- Mock mode: shapes recorded from the real stage server ----------
-const mockTotals: Record<string, Record<string, number>> = {}; // per search (matrix id) -> offer -> total
-let mockBookingTotal: Record<string, number> = {};
-const mockSearchDates: Record<string, { pu: string; ret: string }> = {};
-let mockDates = { pu: "2026-12-11 11:00:00", ret: "2026-12-15 17:30:00", loc: "Venice Airport" };
-const mockState: Record<string, { offerId: string; addons: { charge_code: string; quantity: number }[]; pkg: string; driver?: any }> = {};
+// Kept on globalThis so every API route (bundled separately by Next) sees the same mock bookings.
+type MockStore = {
+  totals: Record<string, Record<string, number>>; // per search (matrix id) -> offer -> total
+  bookingTotal: Record<string, number>;
+  searchDates: Record<string, { pu: string; ret: string }>;
+  dates: { pu: string; ret: string; loc: string };
+  state: Record<string, { offerId: string; addons: { charge_code: string; quantity: number }[]; pkg: string; driver?: any }>;
+};
+const store: MockStore = ((globalThis as { __sixtMock?: MockStore }).__sixtMock ??= {
+  totals: {}, bookingTotal: {}, searchDates: {}, dates: { pu: "2026-12-11 11:00:00", ret: "2026-12-15 17:30:00", loc: "Venice Airport" }, state: {},
+});
+const mockTotals = store.totals, mockBookingTotal = store.bookingTotal, mockSearchDates = store.searchDates, mockState = store.state;
 
 async function mockTool(name: string, args: any): Promise<any> {
   await new Promise((r) => setTimeout(r, 150));
@@ -73,8 +90,8 @@ async function mockTool(name: string, args: any): Promise<any> {
     case "SuggestLocations":
       return { next_step: "SelectLocation", suggestions: [{ location: { location_id: `BRANCH:mock-${encodeURIComponent(args.query)}`, title: args.query, type: "airport", is_sixt_branch: true } }] };
     case "SelectLocation":
-      mockDates.loc = decodeURIComponent(String(args.location_id).replace("BRANCH:mock-", ""));
-      return { location_selection_id: `sel-${args.location_id}`, title: mockDates.loc, next_step: "GetOffers" };
+      store.dates.loc = decodeURIComponent(String(args.location_id).replace("BRANCH:mock-", ""));
+      return { location_selection_id: `sel-${args.location_id}`, title: store.dates.loc, next_step: "GetOffers" };
     case "GetOffers": {
       // Price by rental length like the real API: per-day rate x days, a little cheaper per day for longer rentals
       const a = new Date(`${args.pickup_date}T${args.pickup_time ?? "10:00"}`), b = new Date(`${args.return_date}T${args.return_time ?? "10:00"}`);
@@ -97,9 +114,10 @@ async function mockTool(name: string, args: any): Promise<any> {
     }
     case "CreateBooking": {
       const id = `mock-${Math.random().toString(36).slice(2, 10)}`;
+      mockIds.add(id);
       mockState[id] = { offerId: args.offer_id, addons: [], pkg: "999999" };
       mockBookingTotal[id] = mockTotals[args.offer_matrix_id]?.[args.offer_id] ?? 0;
-      if (mockSearchDates[args.offer_matrix_id]) mockDates = { ...mockDates, ...mockSearchDates[args.offer_matrix_id] };
+      if (mockSearchDates[args.offer_matrix_id]) store.dates = { ...store.dates, ...mockSearchDates[args.offer_matrix_id] };
       const o = offersFx.offers.find((x) => x.offer_id === args.offer_id)!;
       return { booking_id: id, vehicle: { title: o.title, sub_title: o.subtitle, group_type: o.group_type }, total_price: `${o.price_total.display_amount.value} EUR`, currency: "EUR" };
     }
@@ -149,8 +167,8 @@ async function mockTool(name: string, args: any): Promise<any> {
         price_breakdown,
         booking_id: args.booking_id,
         vehicle: { title: o.title, sub_title: o.subtitle, image: o.vehicle_images_v2[0].images[0].medium_url },
-        pickup_at: mockDates.pu, return_at: mockDates.ret,
-        pickup_location: mockDates.loc, return_location: mockDates.loc,
+        pickup_at: store.dates.pu, return_at: store.dates.ret,
+        pickup_location: store.dates.loc, return_location: store.dates.loc,
         add_ons: s.addons, total_price: `${((mockBookingTotal[args.booking_id] || o.price_total.display_amount.value) + extra).toFixed(2)} EUR`, currency: "EUR",
         payment_plan: "pay on pickup", missing_driver_fields: s.driver ? [] : ["first_name"],
         terms: [
@@ -161,8 +179,11 @@ async function mockTool(name: string, args: any): Promise<any> {
         next_step: "ConfirmBooking",
       };
     }
-    case "ConfirmBooking":
-      return { reservation_id: `9${Math.floor(Math.random() * 1e9)}`, status: "confirmed" };
+    case "ConfirmBooking": {
+      const reservation_id = `9${Math.floor(Math.random() * 1e9)}`;
+      mockIds.add(reservation_id);
+      return { reservation_id, status: "confirmed" };
+    }
     case "GetBooking":
       return { reservation_id: args.reservation_id, status: "confirmed" };
     case "CancelBooking":

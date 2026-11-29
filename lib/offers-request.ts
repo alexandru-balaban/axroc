@@ -141,7 +141,8 @@ export function buildOfferRequest(trip: Trip, choices: Choices = {}, ids?: { pic
 
   // 2. trip-derived optional fields: only if the input actually said it
   if (given(trip.pickupTime) && trip.pickupTime.value) set("pickup_time", trip.pickupTime.value, "added", trip.pickupTime.source.label);
-  if (given(trip.returnTime) && trip.returnTime.value) set("return_time", trip.returnTime.value, "added", trip.returnTime.source.label);
+  // the return time is always sent: what they said, or 17:00 when nothing was given (shown on the trip page either way)
+  if (trip.returnTime.value) set("return_time", trip.returnTime.value, "added", trip.returnTime.source.label);
 
   const people = trip.adults.value + trip.children.value.length;
   const peopleGiven = given(trip.adults) || (trip.children.value.length > 0 && given(trip.children));

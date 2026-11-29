@@ -26,7 +26,8 @@ export default function Demo() {
   const [recorded, setRecorded] = useState(false);
   const [inWallet, setInWallet] = useState(false);
   const [walkRecording, setWalkRecording] = useState(true);
-
+  // Demo: book a VW in the BMW i4's class, then offer the i4 beside it on the lot for a small surcharge.
+  const [demoVW, setDemoVW] = useState(false);
   // Flights only come up when the trip actually has one (from the emails, a ticket, or what was said)
   const flight = trip?.flightNumber && trip.flightNumber.source.kind !== "missing" && trip.flightNumber.source.kind !== "assumed" ? trip.flightNumber.value || undefined : undefined;
 
@@ -38,16 +39,16 @@ export default function Demo() {
   return (
     <Phone dark={step === "welcome" || step === "key" || (step === "walk" && walkRecording)} onSkip={skip ? () => setStep(skip.to) : undefined} skipLabel={skip?.label} onBack={canGoBack ? back : undefined}>
       {step === "welcome" && <Welcome onVoice={() => setStep("voice")} onGmail={() => { setTranscript(""); setStep("google"); }} />}
-      {step === "voice" && <Voice onDone={(t, said, files, c) => { setTrip(t); setTranscript(said); setAttached(files); setChoices(c); setStep("trip"); }} />}
+      {step === "voice" && <Voice demoVW={demoVW} onDemoVW={() => setDemoVW((v) => !v)} onDone={(t, said, files, c) => { setTrip(t); setTranscript(said); setAttached(files); setChoices(c); setStep("trip"); }} />}
       {step === "trip" && trip && <TripConfirm trip={trip} transcript={transcript} files={attached} choices={choices} onDone={(t, n) => { setTrip(t); setNote(n); setStep("book"); }} />}
       {step === "google" && <GoogleChooser onPick={() => setStep("consent")} onBack={() => setStep("welcome")} />}
       {step === "consent" && <GoogleConsent onAllow={() => setStep("scan")} onBack={() => setStep("welcome")} />}
       {step === "scan" && <Scan onDone={(t, c) => { setTrip(t); setChoices(c); setTranscript(""); setAttached(undefined); setStep("trip"); }} />}
       {step === "book" && trip && (
-        <BookingScreen trip={trip} transcript={transcript} note={note} search={choices} onBooked={(b, id, t) => { setBooking(b); setReservationId(id); setTrip(t); setStep("confirmed"); }} />
+        <BookingScreen trip={trip} transcript={transcript} note={note} search={choices} demoVW={demoVW} onBooked={(b, id, t) => { setBooking(b); setReservationId(id); setTrip(t); setStep("confirmed"); }} />
       )}
       {step === "confirmed" && booking && <Confirmed b={booking} reservationId={reservationId} flight={flight} onNext={() => setStep("arrived")} />}
-      {step === "arrived" && trip && booking && <Lot trip={trip} b={booking} search={choices} flight={flight} onTake={(c) => { setCar(c); setRecorded(false); setStep("walk"); }} />}
+      {step === "arrived" && trip && booking && <Lot trip={trip} b={booking} search={choices} flight={flight} demoVW={demoVW} onTake={(c) => { setCar(c); setRecorded(false); setStep("walk"); }} />}
       {step === "key" && car && <Key car={car} reservationId={reservationId} recorded={recorded} validFrom={booking?.summary.pickup_at} validUntil={booking?.summary.return_at} inWallet={inWallet} onAddToWallet={() => setInWallet(true)} />}
       {step === "walk" && car && <WalkAround car={car} reservationId={reservationId} onPhase={setWalkRecording} onDone={() => { setRecorded(true); setStep("key"); }} onSkip={() => setStep("key")} />}
     </Phone>

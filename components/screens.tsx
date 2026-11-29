@@ -3,7 +3,7 @@ import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import {
   Plane, Home, Ticket, Mail, EyeOff, Check, Loader2, Sparkles, Users, Briefcase, MapPin, Baby, Shield, Fuel, Lock, LockOpen,
   Smartphone, Clock, CircleAlert, UserRound, Info, ChevronDown, ChevronRight, Gauge, Navigation, UserPlus,
-  Mic, Keyboard, Square, Pencil, CalendarPlus, Video, ShieldCheck, ScanSearch, Upload, WalletCards, Receipt, X, CreditCard, ScanFace, Paperclip, FileText, Image as ImageIcon,
+  Mic, Car, Square, Pencil, CalendarPlus, Video, ShieldCheck, ScanSearch, Upload, WalletCards, Receipt, X, CreditCard, ScanFace, Paperclip, FileText, Image as ImageIcon,
 } from "lucide-react";
 import { Header, Btn, SourceChip, Card, Screen, GoogleG, fmtDate } from "./ui";
 import { CarTop } from "./car";
@@ -80,8 +80,8 @@ export function Welcome({ onVoice, onGmail }: { onVoice: () => void; onGmail: ()
           <button onClick={onVoice} className="flex min-h-[56px] w-full items-center justify-center gap-2.5 rounded-2xl bg-sixt text-[17px] font-semibold text-white shadow-[0_10px_24px_-10px_rgba(255,95,0,.7)] transition duration-150 hover:bg-sixt-dark active:scale-[.98]">
             <Mic size={20} /> Tell me about your trip
           </button>
-          <button onClick={onGmail} className="flex min-h-11 w-full items-center justify-center gap-2 text-[14px] text-white/60 hover:text-white">
-            <GoogleG size={15} /> Import it from Gmail instead
+          <button onClick={onGmail} className="flex min-h-[52px] w-full items-center justify-center gap-2.5 rounded-2xl border border-white/25 bg-white/[.06] text-[15px] font-semibold text-white transition duration-150 hover:border-white/40 hover:bg-white/[.12] active:scale-[.98]">
+            <GoogleG size={15} /> Automatic booking with Google
           </button>
         </div>
       </div>
@@ -325,7 +325,7 @@ async function prepareFile(f: File): Promise<Attached> {
   return { kind: "text", payload: { ...base, text: await f.text() } };
 }
 
-export function Voice({ onDone }: { onDone: (trip: Trip, transcript: string, files?: AttachInfo, choices?: Choices) => void }) {
+export function Voice({ onDone, demoVW, onDemoVW }: { onDone: (trip: Trip, transcript: string, files?: AttachInfo, choices?: Choices) => void; demoVW?: boolean; onDemoVW?: () => void }) {
   const [mode, setMode] = useState<"idle" | "listening" | "thinking">("idle");
   const [text, setText] = useState("");
   const [interim, setInterim] = useState("");
@@ -415,7 +415,11 @@ export function Voice({ onDone }: { onDone: (trip: Trip, transcript: string, fil
             {mode === "thinking" ? <><Loader2 size={16} className="animate-spin" /> Planning your trip…</> : "Plan my rental"}
           </Btn>
           <div className="flex justify-center gap-4 text-[13px] text-ink-3">
-            <button onClick={() => { stop(); typeRef.current?.focus(); }} className="flex items-center gap-1 hover:text-ink"><Keyboard size={13} /> Type instead</button>
+            {onDemoVW && (
+              <button onClick={onDemoVW} aria-pressed={demoVW} className={`flex items-center gap-1 ${demoVW ? "font-semibold text-sixt" : "hover:text-ink"}`}>
+                {demoVW ? <Check size={13} strokeWidth={3} /> : <Car size={13} />} Presentation mode
+              </button>
+            )}
             <button onClick={example} className="flex items-center gap-1 hover:text-ink"><Sparkles size={13} /> Use an example</button>
           </div>
         </div>
@@ -496,7 +500,6 @@ export function TripConfirm({ trip: initial, transcript, files, choices, onDone 
       returnQuery: placeChanged ? { value: form.place, source: { label: "Same place as pickup", kind: "assumed" } } : t.returnQuery,
       pickupDate: ch("pickupDate", form.date, !!form.date && form.date !== t.pickupDate.value),
       pickupTime: ch("pickupTime", form.time, form.time !== t.pickupTime.value),
-      returnTime: form.time !== t.pickupTime.value ? { value: form.time, source: { label: "Same time as pickup", kind: "assumed" } } : t.returnTime,
       // a return date nobody gave stays missing until they enter it (or change the number of days)
       returnDate: form.date && (form.days !== days || (form.date !== t.pickupDate.value && !isMissing(t.returnDate))) ? ch("returnDate", addDaysTo(form.date, form.days), true) : t.returnDate,
       adults: ch("adults", people - ages.length, people !== t.adults.value + t.children.value.length || ages.length !== t.children.value.length),
@@ -607,7 +610,7 @@ function tripFacts(t: Trip): Fact[] {
     given(t.pickupTime) && { label: "Pickup time", value: t.pickupTime.value, source: t.pickupTime.source },
     !isMissing(t.returnQuery) && { label: "Return place", value: t.returnQuery.value, source: t.returnQuery.source },
     !isMissing(t.returnDate) && { label: "Return date", value: fmtDate(t.returnDate.value), source: t.returnDate.source },
-    given(t.returnTime) && { label: "Return time", value: t.returnTime.value, source: t.returnTime.source },
+    { label: "Return time", value: t.returnTime.value || "17:00", source: t.returnTime.source },
     { label: "Travellers", value: `${people} ${people === 1 ? "person" : "people"}`, source: t.adults.source },
     t.children.value.length > 0 && { label: "Kids", value: `aged ${kids}`, source: t.children.source },
     { label: "Luggage", value: `${t.bags.value} bag${t.bags.value === 1 ? "" : "s"}`, source: t.bags.source },
@@ -633,7 +636,7 @@ function TripSummary({ t, facts, toCheck, transcript, files, onEdit }: { t: Trip
   const needed = <span className="text-red-700">needed</span>;
   const rows: [string, React.ReactNode, boolean][] = [
     ["Pickup date", isMissing(t.pickupDate) ? needed : when(t.pickupDate.value, t.pickupTime), est("Pickup date", "Pickup time")],
-    ["Return date", isMissing(t.returnDate) ? needed : when(t.returnDate.value, t.returnTime), est("Return date", "Return time")],
+    ["Return date", isMissing(t.returnDate) ? needed : <>{day(t.returnDate.value)},<br />{t.returnTime.value || "17:00"}</>, est("Return date", "Return time")],
     ...(!sameReturn && !isMissing(t.returnQuery) ? [["Return", t.returnQuery.value, est("Return place")] as [string, React.ReactNode, boolean]] : []),
     ["Travellers", kids ? `${people} (${kids} ${kids === 1 ? "child" : "children"})` : `${people}`, est("Travellers", "Kids")],
     ["Luggage", `${t.bags.value}`, est("Luggage")],
@@ -755,7 +758,7 @@ async function streamPrepare(body: unknown, onStep: (s: TraceStep) => void): Pro
   }
 }
 
-export function BookingScreen({ trip: initialTrip, transcript = "", note = "", search, onBooked }: { trip: Trip; transcript?: string; note?: string; search?: Choices; onBooked: (b: PreparedBooking, reservationId: string, trip: Trip) => void }) {
+export function BookingScreen({ trip: initialTrip, transcript = "", note = "", search, demoVW, onBooked }: { trip: Trip; transcript?: string; note?: string; search?: Choices; demoVW?: boolean; onBooked: (b: PreparedBooking, reservationId: string, trip: Trip) => void }) {
   const [trip, setTrip] = useState(initialTrip);
   // The extra-day offer comes from the first booking and stays on screen; picking it re-books once with the new return date.
   const [offers0, setOffers0] = useState<{ baseOfferId: string; baseTrip: Trip; extraDay?: PreparedBooking["extraDay"] } | null>(null);
@@ -819,7 +822,7 @@ export function BookingScreen({ trip: initialTrip, transcript = "", note = "", s
     if (inline) setUpdating(true); else setState("preparing");
     setErr("");
     setLiveSteps([]);
-    const res = await streamPrepare({ trip: forTrip, note: fullNote, options, search }, (st) => setLiveSteps((xs) => [...xs, st]))
+    const res = await streamPrepare({ trip: forTrip, note: fullNote, options: demoVW ? { ...options, demoVW, mock: options && booking?.mocked } : options, search }, (st) => setLiveSteps((xs) => [...xs, st]))
       .catch((e: Error) => ({ error: e.message, booking: undefined }));
     setSwitching("");
     if (inline) setUpdating(false);
@@ -1151,6 +1154,7 @@ export function Confirmed({ b, reservationId, flight, onNext }: { b: PreparedBoo
           <Line k="Pick up" v={`${b.summary.pickup_location}, ${fmtDate(b.summary.pickup_at)}`} />
           <Line k="Return" v={`${b.summary.return_location}, ${fmtDate(b.summary.return_at)}`} />
           <Line k="Total" v={`${b.summary.total_price}, paid`} />
+          <Line k="Deposit" v={`${eur(DEPOSIT)}, paid back after return`} />
         </Card>
         <Card className="flex gap-3">
           <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-ink/[.06] text-ink"><Clock size={15} /></span>
@@ -1172,13 +1176,13 @@ const Line = ({ k, v }: { k: string; v: string }) => (
 );
 
 // ---------------------------------------------------------------- On arrival: lot map, pick your car
-export function Lot({ trip, b, search, flight, onTake }: { trip: Trip; b: PreparedBooking; search?: Choices; flight?: string; onTake: (c: LotCar) => void }) {
+export function Lot({ trip, b, search, flight, demoVW, onTake }: { trip: Trip; b: PreparedBooking; search?: Choices; flight?: string; demoVW?: boolean; onTake: (c: LotCar) => void }) {
   const [cars, setCars] = useState<LotCar[] | null>(null);
   const [sel, setSel] = useState<LotCar | null>(null);
   const [paying, setPaying] = useState(false);
 
   useEffect(() => {
-    fetch("/api/lot", { method: "POST", body: JSON.stringify({ trip, booked: b.offer, offers: b.offers, search, addOns: b.addOns, protection: b.protection }) })
+    fetch("/api/lot", { method: "POST", body: JSON.stringify({ trip, booked: b.offer, offers: b.offers, search, addOns: b.addOns, protection: b.protection, demoVW }) })
       .then((r) => r.json())
       .then((d: { cars: LotCar[] }) => {
         setCars(d.cars);
@@ -1186,7 +1190,7 @@ export function Lot({ trip, b, search, flight, onTake }: { trip: Trip; b: Prepar
         const waiting = d.cars.find((c) => c.booked) || d.cars.find((c) => c.fits) || null;
         setSel(waiting);
       });
-  }, [trip, b, search]);
+  }, [trip, b, search, demoVW]);
 
   const days = Math.max(1, Math.round((+new Date(b.summary.return_at.replace(" ", "T")) - +new Date(b.summary.pickup_at.replace(" ", "T"))) / 864e5));
 
@@ -1245,7 +1249,7 @@ export function Lot({ trip, b, search, flight, onTake }: { trip: Trip; b: Prepar
             <span className={`font-semibold ${sel.extraPerDay ? "" : "text-emerald-700"}`}>
               {sel.extraPerDay ? `+€${sel.extraPerDay}/day · €${sel.extraPerDay * days} total` : sel.tag === "Free upgrade" ? "Free upgrade" : "Included in your booking"}
             </span>
-            <span className="text-ink-3">Deposit €{sel.extraPerDay > 20 ? 800 : 500}</span>
+            <span className="text-ink-3">Deposit already paid</span>
           </div>
           {(b.addOns.length > 0 || b.protection?.name) && (
             <p className="mt-2.5 border-t border-ink/5 pt-2.5 text-[12.5px] leading-snug text-ink-2">
@@ -1496,6 +1500,8 @@ export function ConditionReportView({ report, onDone }: { report: ConditionRepor
 // ---------------------------------------------------------------- Price details (SIXT's own breakdown)
 const eur = (n: number) => `€${n.toLocaleString("en-GB", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const totalOf = (t: string) => parseFloat(String(t).replace(/[^0-9.]/g, "")) || 0;
+/** Refundable deposit, billed together with the rental when you book; returned after the car is back. */
+const DEPOSIT = 500;
 
 function PriceSheet({ summary, extra, onClose }: { summary: PreparedBooking["summary"]; extra?: { label: string; amount: number }; onClose: () => void }) {
   const groups = (summary.price_breakdown ?? []).filter((g) => g.type !== "TOTAL" && g.lines.length);
@@ -1532,7 +1538,7 @@ function PriceSheet({ summary, extra, onClose }: { summary: PreparedBooking["sum
         </div>
         <div className="mt-3 space-y-1.5 rounded-2xl bg-paper p-3 text-[13px] text-ink-2">
           <p className="flex gap-2"><CreditCard size={14} className="mt-0.5 shrink-0" /> Charged when you book. A lot upgrade is charged when you take the car.</p>
-          <p className="flex gap-2"><Lock size={14} className="mt-0.5 shrink-0" /> Refundable deposit held on your card at pickup, released after return.</p>
+          <p className="flex gap-2"><Lock size={14} className="mt-0.5 shrink-0" /> Refundable €{DEPOSIT} deposit, charged when you book and paid back after you return the car.</p>
           <p className="flex gap-2"><Clock size={14} className="mt-0.5 shrink-0" /> Free cancellation until 24h before pickup.</p>
         </div>
       </div>
@@ -1548,8 +1554,9 @@ function PaymentSheet({ b, upgrade, onCancel, onPaid }: { b: PreparedBooking; up
   const car = upgrade?.car;
   const days = upgrade?.days ?? 0;
   const extra = car ? car.extraPerDay * days : 0;
-  const amount = Math.round((car ? extra : totalOf(b.summary.total_price)) * 100) / 100;
-  const deposit = car && car.extraPerDay > 20 ? 800 : 500;
+  const rental = totalOf(b.summary.total_price);
+  // at booking: rental + deposit in one charge; on the lot only the upgrade (the deposit is already paid)
+  const amount = Math.round((car ? extra : rental + DEPOSIT) * 100) / 100;
 
   function pay() {
     setPhase("auth");
@@ -1581,13 +1588,16 @@ function PaymentSheet({ b, upgrade, onCancel, onPaid }: { b: PreparedBooking; up
                 <>
                   <div className="flex justify-between"><span className="text-ink-2">{car.title} · spot {car.spot}</span><span className="font-medium">{days} days</span></div>
                   <div className="flex justify-between"><span className="text-ink-2">Your rental</span><span className="font-medium text-emerald-700">Already paid</span></div>
+                  <div className="flex justify-between"><span className="text-ink-2">Deposit</span><span className="font-medium text-emerald-700">Already paid</span></div>
                   <div className="flex justify-between"><span className="text-ink-2">Upgrade on the lot</span><span className="font-medium tabular-nums">{eur(extra)}</span></div>
                 </>
               ) : (
-                <div className="flex justify-between"><span className="text-ink-2">Your rental · {b.summary.pickup_location}</span><span className="font-medium tabular-nums">{eur(amount)}</span></div>
+                <>
+                  <div className="flex justify-between"><span className="text-ink-2">Your rental · {b.summary.pickup_location}</span><span className="font-medium tabular-nums">{eur(rental)}</span></div>
+                  <div className="flex justify-between"><span className="text-ink-2">Deposit <span className="text-[12px] text-ink-3">· refunded after return</span></span><span className="font-medium tabular-nums">{eur(DEPOSIT)}</span></div>
+                </>
               )}
               <div className="flex justify-between border-t border-ink/10 pt-2 text-[16px]"><span className="font-bold">Pay now</span><span className="font-black tabular-nums">{eur(amount)}</span></div>
-              <div className="flex justify-between text-[13px]"><span className="text-ink-2">{car ? "Deposit (held, not charged)" : "Deposit, held at pickup"}</span><span className="tabular-nums text-ink-2">{eur(deposit)}</span></div>
             </div>
             <button onClick={() => setDetails(true)} className="mt-2 flex items-center gap-1 text-[13px] font-semibold text-ink-2 hover:text-ink"><Receipt size={13} /> See price details</button>
             <div className="mt-4 flex items-center gap-3 rounded-2xl border border-ink/10 p-3">
@@ -1626,7 +1636,7 @@ function PaymentSheet({ b, upgrade, onCancel, onPaid }: { b: PreparedBooking; up
           <div className="flex flex-col items-center py-4 text-center">
             <span className="fade-up flex h-16 w-16 items-center justify-center rounded-full bg-emerald-500 text-white shadow-[0_8px_24px_-6px_rgba(16,185,129,.6)]"><Check size={32} strokeWidth={3} /></span>
             <p className="mt-3 text-[22px] font-black uppercase">Paid {eur(amount)}</p>
-            <p className="mt-1 text-[13px] text-ink-2">{car ? `Visa •••• 4417 · ${eur(deposit)} deposit on hold until you return the car` : "Visa •••• 4417 · free cancellation until 24h before pickup"}</p>
+            <p className="mt-1 text-[13px] text-ink-2">{car ? "Visa •••• 4417 · added to your rental" : `Visa •••• 4417 · includes the ${eur(DEPOSIT)} deposit, paid back after you return the car`}</p>
             <div className="mt-5 w-full"><Btn onClick={onPaid}>{car ? "Take this car" : "Finish booking"}</Btn></div>
           </div>
         )}

@@ -45,7 +45,10 @@ function similarity(o: { group_type?: string; title: string; passengers: number;
   return 1 + Math.max(0, diff); // same class first, then the smallest price step
 }
 
-export function buildLot(trip: Trip, booked: Offer, offers: Offer[], search: Choices = {}): { cars: LotCar[]; missing: string } {
+// Demo: the i4 is offered alongside the booked VW for a small step up.
+export const DEMO_I4_SURCHARGE = 9; // EUR per day
+
+export function buildLot(trip: Trip, booked: Offer, offers: Offer[], search: Choices = {}, demoVW = false): { cars: LotCar[]; missing: string } {
   const people = trip.adults.value + trip.children.value.length;
   const bookedPerDay = booked.price_per_day.display_amount.value;
   const needBags = Math.min(booked.bags_count, trip.bags.value);
@@ -76,6 +79,17 @@ export function buildLot(trip: Trip, booked: Offer, offers: Offer[], search: Cho
     ...EXTRAS.map((e) => parked(e.title, e.passengers, e.bags, e.transmission)),
   ];
 
+  if (demoVW) {
+    fillers[0] = { title: "BMW i4", passengers: 5, bags: 4, transmission: "automatic", fits: true, sameClass: false, extraPerDay: DEMO_I4_SURCHARGE, tag: `+€${DEMO_I4_SURCHARGE}/day`, color: "#1a1a1a", image: "/cars/bmw-i4.png" };
+    // The VW in the grey of its picture, so map, card and photo agree.
+    if (/id\.?7/i.test(yours.title)) yours.color = "#4f5b66";
+    // Exactly three to choose from: your VW, a Volvo EX30 at no extra cost, and the i4 for a little more.
+    // Other close matches stay on the lot, parked for someone else. Pictures are stored SIXT side views (public/cars).
+    const others = picks.splice(0).map((p) => parked(p.title, p.passengers, p.bags, p.transmission));
+    picks.push({ title: "Volvo EX30", passengers: 5, bags: 3, transmission: "automatic", fits: true, sameClass: true, extraPerDay: 0, tag: "Included", color: "#f2f2f2", image: "/cars/volvo-ex30.png" });
+    const demoTitles = new Set([yours.title, "BMW i4", "Volvo EX30"]);
+    fillers.splice(1, fillers.length, ...[...others, ...fillers.slice(1)].filter((f) => !demoTitles.has(f.title)));
+  }
   const lot = [yours, fillers[0], ...picks, ...fillers.slice(1)].slice(0, 10);
   const spots = ["B11", "B12", "B13", "B14", "B15", "B16", "B17", "B18", "B19", "B20", "B21", "B22"];
   const order = [3, 0, 7, 1, 10, 5, 8, 2, 11, 4, 6, 9];
@@ -86,6 +100,17 @@ export function buildLot(trip: Trip, booked: Offer, offers: Offer[], search: Cho
     fuel: 70 + ((i * 37) % 31),
     body: bodyOf(c.title),
   }));
+  if (demoVW) {
+    // Spread out like a real lot, never two choices next to each other: Volvo B11, your VW B14, i4 across the lane in B21.
+    const park = (car: LotCar, spot: string) => {
+      const there = cars.find((c) => c.spot === spot);
+      if (there && there !== car) there.spot = car.spot;
+      car.spot = spot;
+    };
+    park(cars[0], "B14");
+    park(cars[1], "B21");
+    park(cars[2], "B11");
+  }
   cars.sort((a, b) => a.spot.localeCompare(b.spot));
   return { cars, missing: "" };
 }

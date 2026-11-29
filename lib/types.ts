@@ -95,6 +95,7 @@ export type PreparedBooking = {
     vehicle: { title: string; sub_title: string; image?: string };
   };
   trace: TraceStep[];
+  mocked?: boolean; // presentation mode: built from demo cars because SIXT had none
 };
 
 export type LotCar = {
@@ -120,6 +121,6 @@ export type Body = "compact" | "sedan" | "wagon" | "suv" | "van";
 export type ProtectionOption = { id: string; name: string; price_label: string; deductible_text?: string; features?: string[]; stars?: number };
 
 export type ExtraDay = { days: number; newReturnDate: string; extraTotal: number; estimated?: boolean };
-export type PrepareOptions = { offerId?: string; packageId?: string; protectionReason?: string; addOns?: AddOnChoice[]; search?: import("./offers-request").Choices };
+export type PrepareOptions = { demoVW?: boolean; mock?: boolean; offerId?: string; packageId?: string; protectionReason?: string; addOns?: AddOnChoice[]; search?: import("./offers-request").Choices };
 
 export type PriceGroup = { type: string; title: string; lines: { description: string; amount: number; currency: string }[] };

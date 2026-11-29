@@ -1,0 +1,41 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "dev",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "run",
+        "dev"
+      ],
+      "port": 3000
+    },
+    {
+      "name": "prod-3002",
+      "runtimeExecutable": "sh",
+      "runtimeArgs": [
+        "-c",
+        "npx next build && npx next start -p 3002"
+      ],
+      "port": 3002
+    },
+    {
+      "name": "dev-trace",
+      "runtimeExecutable": "sh",
+      "runtimeArgs": [
+        "-c",
+        "LLM_TRACE_FILE=/private/tmp/claude-501/-Users-rix--claude-spares-spare-37Vq4B/cf73abb2-f2ed-4e2f-bf0a-a9c3e61fdee1/scratchpad/llm-trace.jsonl npx next dev -p 3005"
+      ],
+      "port": 3005
+    },
+    {
+      "name": "dev-3006",
+      "runtimeExecutable": "sh",
+      "runtimeArgs": [
+        "-c",
+        "npx next dev -p 3006"
+      ],
+      "port": 3006
+    }
+  ]
+}

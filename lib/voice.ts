@@ -117,7 +117,7 @@ export function parseSpeech(text: string, today: string): Trip {
     returnDate: date && dm ? { value: addDays(date, days), source: dm[1] === "ski" ? assumed("Estimated: a ski week is 7 days") : said(`${dm[0]}`) }
       : date && vague === "weekend" ? { value: addDays(date, 2), source: assumed("Estimated: back on Sunday") }
       : { value: "", source: missing(date ? "How long? Not mentioned" : "No dates mentioned") },
-    returnTime: { value: time, source: assumed("Same time as pickup") },
+    returnTime: { value: "17:00", source: assumed("No return time given, 17:00") },
     adults: { value: Math.max(1, people - ages.length), source: peopleLabel ? said(peopleLabel) : assumed("Assumed just you") },
     children: { value: ages.map((age) => ({ age })), source: ages.length ? said(`${kidsLabel}, ${ages.join(" and ")}`) : assumed("No kids mentioned") },
     bags: { value: bags, source: /luggage/.test(t) ? said("a lot of luggage") : assumed("About one bag per person") },
@@ -128,7 +128,7 @@ export function parseSpeech(text: string, today: string): Trip {
 
 const SYSTEM = (today: string) => `You plan a SIXT car rental from what a customer SAID out loud (speech-to-text, may contain errors).
 Today is ${today}. Extract the trip. For every field set source.kind to "said" if the customer said it (label: You said “<short quote>”),
-or "assumed" if you inferred it (label: short reason, e.g. "Closest airport to the slopes", "Same time as pickup").
+or "assumed" if you inferred it (label: short reason, e.g. "Closest airport to the slopes", "No return time given, 17:00").
 A value worked out directly from something they said counts as "said" (pickup time from their landing time, return date from "for 4 days"):
 label it with what they said, e.g. "Lands 9:00 + time for bags".
 Rules:
@@ -143,7 +143,7 @@ Rules:
   3. no basis at all (no place, region or landmark; no time reference; no duration and nothing that implies one) → value null,
      source {"label":"<what is missing, e.g. No date mentioned>","kind":"missing"}. Never guess without a clue.
 - Dates YYYY-MM-DD in the future. If they say "Friday", use the next Friday after today. returnDate = pickupDate + number of days.
-- pickupTime HH:MM: if they land at a time, add ~1h for bags. returnTime: same as pickup unless said.
+- pickupTime HH:MM: if they land at a time, add ~1h for bags. returnTime: 17:00 unless said (kind "assumed", label "No return time given, 17:00").
 - adults + children (ages only if said; if kids are mentioned without ages, count them as adults and add a hint asking for ages).
 - bags: if not said, about one per person; more if they mention lots of luggage, skis or a stroller.
 - hints: up to 4 short facts that matter for the car (snow/chains, own skis, kids' seats, tight parking...).

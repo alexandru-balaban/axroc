@@ -11,7 +11,7 @@ const TRIP_SYSTEM = `You plan car rentals from a traveller's booking confirmatio
 Extract the trip and, for every field, cite the email id it came from and a short human label of that source.
 Rules:
 - pickupQuery / returnQuery: the arrival / departure airport as a short search query a rental site understands (e.g. "Rome Fiumicino Airport").
-- pickupTime: landing time + about 55 minutes (baggage), rounded to 15 min. returnTime: departure time minus about 2h10, rounded to 15 min.
+- pickupTime: landing time + about 55 minutes (baggage), rounded to 15 min. returnTime: departure time minus about 2h10, rounded to 15 min; with no return flight or departure time, 17:00 (label "No return time given, 17:00").
 - adults / children (with ages) from passenger lists. bags: total checked bags plus 1 per adult cabin bag.
 - destination: where they stay. hints: short facts that matter for the car (snow, mountains, skis, stroller, toll roads, ZTL zones, tight parking...).
 Schema:
@@ -227,7 +227,8 @@ export function recommendProtection(trip: Trip, packages: { id: string; name: st
   const mountain = trip.hints.some((h) => /snow|mountain|dolomit|alps/i.test(h)) || /dolomit|cortina|alps/i.test(trip.destination.value);
   const city = trip.hints.some((h) => /ztl|parking|city|traffic/i.test(h)) || /rome|roma|milan|naples|paris|barcelona/i.test(trip.destination.value);
   const want = mountain || city ? "Smart" : "Basic";
-  const pkg = packages.find((p) => p.name.startsWith(want)) ?? packages[0];
+  // No packages yet (e.g. choosing only the mileage plan, before SIXT lists protection): nothing to recommend.
+  const pkg: { id: string; name: string } = packages.find((p) => p.name.startsWith(want)) ?? packages[0] ?? { id: "", name: "" };
   const reason = mountain
     ? "Snowy mountain roads: gravel and stone chips are common, so cover glass and tyres with no deductible."
     : city

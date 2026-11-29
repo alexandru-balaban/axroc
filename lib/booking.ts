@@ -1,4 +1,4 @@
-import { callTool } from "./mcp";
+import { callTool, withMock } from "./mcp";
 import { chooseExtras } from "./ai";
 import type { AddOn, AddOnChoice, Driver, ExtraDay, Offer, PreparedBooking, PrepareOptions, ProtectionOption, Trip, TraceStep } from "./types";
 import { buildOfferRequest, missingRequired } from "./offers-request";
@@ -52,6 +52,26 @@ export function pickOffer(offers: Offer[], trip: Trip, search: Record<string, un
   return [...offers].sort((a, b) => score(a) - score(b))[0];
 }
 
+/** Demo: a real VW offer if SIXT has an electric or sedan one, otherwise the held offer shown as a VW ID.7 (grey).
+ *  The offer id stays SIXT's, so holding, pricing and booking still run against the real API. */
+export function demoVW(offers: Offer[], picked: Offer): Offer {
+  const vw = (o: Offer) => /^(vw|volkswagen)\b/i.test(o.title);
+  const real = offers.find((o) => vw(o) && o.is_electric) ?? offers.find((o) => vw(o) && /sedan/i.test(o.group_type));
+  if (real) return { ...real, image: real.image ?? "/cars/vw-id7.png" };
+  if (vw(picked)) return picked;
+  return {
+    ...picked,
+    title: "VW ID.7",
+    subtitle: "or similar | Electric sedan",
+    transmission_type: "automatic",
+    passengers_count: Math.max(5, picked.passengers_count),
+    bags_count: Math.max(5, picked.bags_count), // as SIXT lists the ID.7 Sedan
+    is_electric: true,
+    // Stored SIXT side view (public/cars): the live API only has pictures of cars it offers right then and there.
+    image: "/cars/vw-id7.png",
+  };
+}
+
 const eur = (n: number) => `€${n.toLocaleString("en-US", { minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2 })}`;
 const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? "" : "s"}`;
 const carClass = (g: string) => g.toLowerCase().replace(/_/g, " ");
@@ -79,9 +99,45 @@ function liveTrace(onStep?: (s: TraceStep) => void): Trace {
   return t;
 }
 
+/** In presentation mode a demo never dies on SIXT: if the live search fails or has no cars, the whole booking runs
+ *  again on demo cars, protection and extras (lib/fixtures). Re-bookings of a demo booking stay on demo data. */
 export async function prepareBooking(trip: Trip, note: string, driver: Driver, opts: PrepareOptions = {}, onStep?: (s: TraceStep) => void): Promise<PreparedBooking> {
+  if (opts.demoVW && opts.mock) return withMock(async () => ({ ...(await prepareLive(trip, note, driver, opts, onStep)), mocked: true }));
+  try {
+    return await prepareLive(trip, note, driver, opts, onStep);
+  } catch (e) {
+    if (!opts.demoVW) throw e;
+    onStep?.({ tool: "rules", kind: "rule", ms: 0, ok: true, group: "Searching available cars", key: true, summary: "SIXT had no cars right now, showing demo cars", detail: (e as Error).message });
+    const booking = await withMock(async () => ({ ...(await prepareLive(trip, note, driver, { ...opts, offerId: undefined }, onStep)), mocked: true }));
+    logDemoFallback(trip, e as Error, booking);
+    return booking;
+  }
+}
+
+/** Presentation mode had to make up every car: one JSON line per case in logs/demo-fallback.jsonl (or DEMO_FALLBACK_LOG).
+ *  Fire and forget, so the booking never waits on the disk; no driver details, only the trip and what was shown. */
+function logDemoFallback(trip: Trip, error: Error, booking: PreparedBooking) {
+  void (async () => {
+    const { appendFile, mkdir } = await import("node:fs/promises");
+    const path = await import("node:path");
+    const file = process.env.DEMO_FALLBACK_LOG || path.join(process.cwd(), "logs", "demo-fallback.jsonl");
+    await mkdir(path.dirname(file), { recursive: true });
+    await appendFile(file, JSON.stringify({
+      at: new Date().toISOString(),
+      reason: error.message,
+      trip: {
+        pickup: `${trip.pickupQuery.value}, ${trip.pickupDate.value} ${trip.pickupTime.value}`,
+        return: `${trip.returnQuery.value}, ${trip.returnDate.value} ${trip.returnTime.value}`,
+        adults: trip.adults.value, children: trip.children.value.length, bags: trip.bags.value, destination: trip.destination.value,
+      },
+      shown: { bookingId: booking.bookingId, car: booking.offer.title, total: booking.summary.total_price },
+    }) + "\n");
+  })().catch((err) => console.warn("[demo] couldn't write the fallback log:", (err as Error).message));
+}
+
+async function prepareLive(trip: Trip, note: string, driver: Driver, opts: PrepareOptions = {}, onStep?: (s: TraceStep) => void): Promise<PreparedBooking> {
   const trace = liveTrace(onStep);
-  trace.phase("Finding available cars", ["SelectLocation", "GetOffers"]);
+  trace.phase("Searching available cars", ["SelectLocation", "GetOffers"]);
   const people = trip.adults.value + trip.children.value.length;
   const missing = missingRequired(trip);
   if (missing.length) throw new Error(`Missing ${missing.map((m) => m.label.toLowerCase()).join(", ")}`);
@@ -108,9 +164,14 @@ export async function prepareBooking(trip: Trip, note: string, driver: Driver, o
     offers = [...offers, ...((p2?.offers ?? []) as any[]).map(normalizeOffer)];
   }
   if (!offers.length) throw new Error("No cars available for these dates");
-  trace.phase("Finding matching cars", ["CreateBooking"]);
+  trace.phase("Picking your car", ["CreateBooking"]);
   const kept = opts.offerId ? offers.find((o) => o.offer_id === opts.offerId) : undefined;
-  const offer = kept || pickOffer(offers, trip, search);
+  let offer = kept || pickOffer(offers, trip, search);
+  if (opts.demoVW) {
+    // Demo: always a VW in the BMW i4's class (electric premium sedan), so the lot can offer the i4 next to it.
+    offer = demoVW(offers, offer);
+    offers = offers.map((o) => (o.offer_id === offer.offer_id ? offer : o));
+  }
   trace.push({
     tool: "rules", kind: "rule", ms: 0, ok: true,
     summary: kept ? "Keeping the car you chose" : `Choosing the best of ${plural(offers.length, "car")} for your group`,
@@ -191,7 +252,7 @@ export async function prepareBooking(trip: Trip, note: string, driver: Driver, o
 
   await callTool(
     "ConfigureAddOns",
-    { ...base, packages: [protection.id], product_options: addOns.map(({ charge_code, quantity }) => ({ charge_code, quantity })) },
+    { ...base, packages: protection.id ? [protection.id] : [], product_options: addOns.map(({ charge_code, quantity }) => ({ charge_code, quantity })) },
     trace,
     `Adding ${protection.name}${addOns.length ? " and " + addOns.map((a) => `${a.title}${a.quantity > 1 ? ` ×${a.quantity}` : ""}`).join(", ") : ""}`,
   );
@@ -229,7 +290,7 @@ export async function prepareBooking(trip: Trip, note: string, driver: Driver, o
       payment_plan: s.payment_plan,
       terms: s.terms ?? [],
       price_breakdown: s.price_breakdown ?? [],
-      vehicle: s.vehicle ?? { title: offer.title, sub_title: offer.subtitle, image: offer.image },
+      vehicle: (!opts.demoVW && s.vehicle) || { title: offer.title, sub_title: offer.subtitle, image: offer.image },
     },
     trace,
   };
